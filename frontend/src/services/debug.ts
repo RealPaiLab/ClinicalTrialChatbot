@@ -1,21 +1,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { apiGet } from '@/services/api';
+import type { DebugSearchParams } from '@/types/debug';
 import type { Trial } from '@/types/trial';
-
-export interface DebugSearchParams {
-  cancerTypes?: string[];
-  locations?: string[];
-  statuses?: string[];
-  phases?: string[];
-  treatmentTypes?: string[];
-  diseaseStages?: string[];
-  dataSources?: string[];
-  query?: string;
-  semantic?: string;
-  embeddingProvider?: string;
-  limit?: number;
-  offset?: number;
-}
 
 function buildQuery(params: DebugSearchParams): string {
   const search = new URLSearchParams();

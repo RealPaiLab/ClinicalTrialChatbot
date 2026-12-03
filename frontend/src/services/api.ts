@@ -1,5 +1,6 @@
 import camelcaseKeys from 'camelcase-keys';
 import { config } from '@/config';
+import type { RequestOptions } from '@/types/api';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -13,12 +14,6 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions {
-  signal?: AbortSignal;
-  /** Snake_case paths whose nested keys are data, not field names, and must stay as sent. */
-  stopPaths?: string[];
-}
-
 function parseRetryAfter(value: string | null): number | undefined {
   if (value === null || value.trim() === '') return undefined;
   const seconds = Number(value);
@@ -30,7 +25,8 @@ export function camelize<T>(data: unknown, stopPaths?: string[]): T {
 }
 
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${config.apiBaseUrl}${path}`, init);
+  // Sends the auth session cookie; the dev backend is cross-origin, production is same-origin.
+  const response = await fetch(`${config.apiBaseUrl}${path}`, { credentials: 'include', ...init });
   if (!response.ok) {
     throw new ApiError(path, response.status, parseRetryAfter(response.headers.get('Retry-After')));
   }

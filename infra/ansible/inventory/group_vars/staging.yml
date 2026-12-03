@@ -7,9 +7,11 @@ postgres_host_port: 5433
 redis_host_port: 6380
 backend_host_port: 8001
 frontend_host_port: 8081
+auth_host_port: 3002
 
 backend_version: staging
 frontend_version: staging
+auth_version: staging
 
 ## Ingestion pipelines, one timer each
 # Ships disabled everywhere. Flip to true to start the daily validation runs.
@@ -36,5 +38,6 @@ reverse_proxy_site_name: "{{ project_name }}-staging"
 
 app_secrets:
   postgres_password: "{{ staging_app_postgres_password }}"
+  better_auth_secret: "{{ staging_better_auth_secret }}"
   turnstile_site_key: ""
   turnstile_secret_key: ""

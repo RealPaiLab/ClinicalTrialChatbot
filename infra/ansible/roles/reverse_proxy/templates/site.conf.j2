@@ -47,6 +47,14 @@ server {
         proxy_cache off;
         proxy_read_timeout 3600s;
     }
+    # Auth -> auth container. No URI on proxy_pass: Better Auth expects the full /api/auth path.
+    location /api/auth/ {
+{% if reverse_proxy_rate_limit_enabled | default(true) %}
+        limit_req zone={{ zone }}_api burst={{ reverse_proxy_api_burst }} nodelay;
+        limit_req_status 429;
+{% endif %}
+        proxy_pass http://127.0.0.1:{{ reverse_proxy_auth_port }};
+    }
     # Rest of the API -> backend container (localhost-bound). SSE-safe: never buffer the stream.
     location /api/ {
 {% if reverse_proxy_rate_limit_enabled | default(true) %}

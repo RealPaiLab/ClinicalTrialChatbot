@@ -7,6 +7,7 @@ reverse_proxy_acme_webroot: /var/lib/dehydrated/acme-challenges
 
 reverse_proxy_backend_port: "{{ backend_host_port | default(8000) }}"
 reverse_proxy_frontend_port: "{{ frontend_host_port | default(8080) }}"
+reverse_proxy_auth_port: "{{ auth_host_port | default(3001) }}"
 
 reverse_proxy_rate_limit_enabled: true
 

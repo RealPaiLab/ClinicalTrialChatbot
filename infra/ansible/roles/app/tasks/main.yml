@@ -38,3 +38,4 @@
   environment:
     BACKEND_VERSION: "{{ backend_version }}"
     FRONTEND_VERSION: "{{ frontend_version }}"
+    AUTH_VERSION: "{{ auth_version }}"

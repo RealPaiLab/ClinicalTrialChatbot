@@ -402,7 +402,7 @@
 }
 .mapboxgl-ctrl-group button:focus-visible {
   box-shadow: none;
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--muted-foreground);
   outline-offset: -2px;
 }
 .mapboxgl-ctrl.mapboxgl-ctrl-group button .mapboxgl-ctrl-icon {

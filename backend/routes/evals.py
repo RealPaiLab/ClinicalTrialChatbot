@@ -4,6 +4,7 @@ import hmac
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 
+from core.access import Access, access
 from core.config import get_settings
 from evals.dataset import DATASET_NAME
 from evals.runner.experiment import run_experiment
@@ -16,7 +17,11 @@ def _as_str(value: object) -> str | None:
     return str(value) if value is not None else None
 
 
-@router.post("/run", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/run",
+    status_code=status.HTTP_202_ACCEPTED,
+    openapi_extra=access(Access.SHARED_SECRET),
+)
 async def trigger_experiment(
     trigger: RemoteExperimentTrigger, background: BackgroundTasks
 ) -> dict[str, str]:

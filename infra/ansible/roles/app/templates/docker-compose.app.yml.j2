@@ -46,6 +46,7 @@ services:
       POSTGRES_DB: {{ postgres_db }}
       POSTGRES_USER: {{ postgres_user }}
       REDIS_URL: redis://redis:6379/0
+      AUTH_SERVICE_URL: http://auth:3001
       CONVERSATION_STORE: "{{ conversation_store }}"
       CONVERSATION_TTL_SECONDS: "{{ conversation_ttl_seconds }}"
       LLM_PROVIDER: {{ llm_provider }}
@@ -84,6 +85,24 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:{{ backend_host_port }}:8000"
+
+  auth:
+    image: {{ auth_image }}:${AUTH_VERSION:-{{ auth_version }}}
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: "{{ app_environment }}"
+      BETTER_AUTH_URL: "https://{{ public_domain }}"
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      TRUSTED_ORIGINS: "{{ cors_allow_origins | join(',') }}"
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: {{ postgres_db }}
+      POSTGRES_USER: {{ postgres_user }}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:{{ auth_host_port }}:3001"
 
   frontend:
     image: {{ frontend_image }}:${FRONTEND_VERSION:-{{ frontend_version }}}

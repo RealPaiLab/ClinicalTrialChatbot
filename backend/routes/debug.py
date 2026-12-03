@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from core.access import Access, access
 from core.dependencies import get_debug_trial_search
 from core.embeddings import EmbeddingProvider
 from schemas.source import SourceCode
@@ -13,7 +14,7 @@ from services.trial_search_service import TrialSearchService
 router = APIRouter(prefix="/debug", tags=["debug"])
 
 
-@router.get("/trials")
+@router.get("/trials", openapi_extra=access(Access.DEV_ONLY))
 async def search_trials(
     trial_search: Annotated[TrialSearchService, Depends(get_debug_trial_search)],
     cancer_types: Annotated[list[str] | None, Query()] = None,

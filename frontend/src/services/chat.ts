@@ -1,5 +1,6 @@
 import { CHAT_ERROR_KEY, CHAT_ERROR_KEY_BY_CODE } from '@/constants/chat';
 import { ApiError, apiFetch, camelize } from '@/services/api';
+import type { StreamChatParams } from '@/types/chat';
 import type { ChatError, StreamEvent } from '@/types/trial';
 
 const CHAT_PATH = '/chat/stream';
@@ -24,14 +25,6 @@ export function chatError(error: unknown): ChatError {
 
 export function chatErrorForCode(code: string): ChatError {
   return { key: CHAT_ERROR_KEY_BY_CODE[code] ?? CHAT_ERROR_KEY.generic };
-}
-
-export interface StreamChatParams {
-  sessionId: string;
-  message: string;
-  turnstileToken?: string | null;
-  verificationId?: string;
-  signal?: AbortSignal;
 }
 
 function dataPayload(line: string): string | null {

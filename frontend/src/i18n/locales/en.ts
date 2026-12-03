@@ -11,6 +11,36 @@ const en = {
     language: 'Language',
     useEnglish: 'Use English',
   },
+  auth: {
+    signIn: 'Sign in',
+    signOut: 'Sign out',
+    createAccount: 'Create account',
+    account: 'Account',
+    title: 'Sign in to {{agent}}',
+    description: 'An account is optional. You can keep using {{agent}} without one.',
+    name: 'Name',
+    email: 'Email',
+    password: 'Password',
+    passwordHint: 'At least {{min}} characters',
+    or: 'or',
+    continueWith: 'Continue with {{provider}}',
+    comingSoon: 'Coming soon',
+    continueAnonymously: 'Continue anonymously',
+    prompt: {
+      title: 'Would you like to sign in?',
+      description:
+        'An account is optional. You can sign in now, or keep chatting with {{agent}} anonymously.',
+    },
+    errors: {
+      invalidCredentials: 'The email or password is incorrect.',
+      emailTaken: 'An account with this email already exists.',
+      invalidEmail: 'Enter a valid email address.',
+      passwordTooShort: 'The password is too short.',
+      passwordTooLong: 'The password is too long.',
+      tooManyAttempts: 'Too many attempts. Please wait a moment and try again.',
+      generic: 'Something went wrong. Please try again.',
+    },
+  },
   languageGate: {
     title: 'Choose your language',
     description:

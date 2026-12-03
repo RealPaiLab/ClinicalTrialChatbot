@@ -1,11 +1,10 @@
 import { ClipboardList } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Skeleton } from '@/components/ui/skeleton';
 import { MessageResponse } from '@/components/ai-elements/message';
-import TrialSummaryHeader, {
-  TrialSummaryActions,
-} from '@/components/summary/TrialSummaryHeader/TrialSummaryHeader';
+import TranslationSkeleton from '@/components/summary/TranslationSkeleton/TranslationSkeleton';
+import TrialSummaryActions from '@/components/summary/TrialSummaryActions/TrialSummaryActions';
+import TrialSummaryHeader from '@/components/summary/TrialSummaryHeader/TrialSummaryHeader';
 import TrialFacts from '@/components/summary/TrialFacts/TrialFacts';
 import TrialCriteria from '@/components/summary/TrialCriteria/TrialCriteria';
 import { TranslationSource } from '@/constants/language';
@@ -18,28 +17,6 @@ interface TrialSummaryPanelProps {
   onAddedToContext?: () => void;
   /** Puts the trial actions in a bar pinned under the scrolling details. */
   actionBar?: boolean;
-}
-
-function TranslationSkeleton() {
-  return (
-    <div className="flex flex-col gap-5 p-4">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-        {Array.from({ length: 6 }, (_, index) => (
-          <div key={index} className="flex flex-col gap-1.5">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="h-4 w-24" />
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-2/3" />
-      </div>
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-9 w-full" />
-    </div>
-  );
 }
 
 function TrialSummaryPanel({ onClose, onAddedToContext, actionBar }: TrialSummaryPanelProps) {

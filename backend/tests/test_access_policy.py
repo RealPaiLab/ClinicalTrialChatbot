@@ -1,0 +1,253 @@
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import httpx
+import pytest
+from fastapi import HTTPException, Request
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+
+from core import dependencies
+from core.access import ACCESS_KEY, Access
+from core.config import get_settings
+from core.langfuse import get_langfuse_client, trace_id_from_session
+from main import app
+from repository.auth_session_repository import AuthSessionRepository
+from schemas.viewer import Viewer
+from tests.factories import StubAuthSessions, StubChatService, StubTurnstile
+
+ALICE = "user-alice"
+BOB = "user-bob"
+GUEST = "anon-guest"
+SHARED_SESSION = "same-session-id"
+
+
+def _api_routes() -> list[APIRoute]:
+    return [route for route in app.routes if isinstance(route, APIRoute)]
+
+
+def _policy(route: APIRoute) -> Access:
+    return Access((route.openapi_extra or {})[ACCESS_KEY])
+
+
+def _depends_on_viewer(dependant: Dependant) -> bool:
+    return any(
+        dep.call is dependencies.get_viewer or _depends_on_viewer(dep)
+        for dep in dependant.dependencies
+    )
+
+
+def test_every_route_declares_an_access_policy() -> None:
+    missing = [
+        f"{sorted(route.methods or ())} {route.path}"
+        for route in _api_routes()
+        if ACCESS_KEY not in (route.openapi_extra or {})
+    ]
+    assert missing == []
+    for route in _api_routes():
+        _policy(route)
+
+
+def test_public_routes_never_resolve_the_caller() -> None:
+    """Public routes answer everyone identically and never call the auth service."""
+    leaking = [
+        route.path
+        for route in _api_routes()
+        if _policy(route) is Access.PUBLIC and _depends_on_viewer(route.dependant)
+    ]
+    assert leaking == []
+
+
+def test_session_routes_resolve_the_caller() -> None:
+    unchecked = [
+        route.path
+        for route in _api_routes()
+        if _policy(route) is Access.AUTH_SESSION
+        and not _depends_on_viewer(route.dependant)
+    ]
+    assert unchecked == []
+
+
+def test_dev_only_routes_are_not_mounted_in_production() -> None:
+    script = (
+        "import json, main; from fastapi.routing import APIRoute;"
+        "print(json.dumps([[r.path, (r.openapi_extra or {}).get('x-access')]"
+        " for r in main.app.routes if isinstance(r, APIRoute)]))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(__file__).resolve().parents[1],
+        env={**os.environ, "ENVIRONMENT": "production"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    routes = json.loads(result.stdout.strip().splitlines()[-1])
+    assert routes
+    assert [path for path, policy in routes if policy == Access.DEV_ONLY] == []
+    assert "/docs" not in [path for path, _ in routes]
+
+
+@pytest.fixture
+def chat_service() -> StubChatService:
+    return StubChatService()
+
+
+@pytest.fixture
+def langfuse() -> MagicMock:
+    return MagicMock()
+
+
+@pytest.fixture
+def client(chat_service: StubChatService, langfuse: MagicMock) -> Iterator[TestClient]:
+    sessions = StubAuthSessions(
+        {
+            ALICE: Viewer(user_id=ALICE),
+            BOB: Viewer(user_id=BOB),
+            GUEST: Viewer(user_id=GUEST, is_anonymous=True),
+        }
+    )
+    app.dependency_overrides.update(
+        {
+            dependencies.get_auth_session_repository: lambda: sessions,
+            dependencies.get_chat_service: lambda: chat_service,
+            dependencies.get_turnstile_service: lambda: StubTurnstile(),
+            get_langfuse_client: lambda: langfuse,
+        }
+    )
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def _cookie(token: str | None) -> dict[str, str]:
+    return {"cookie": f"better-auth.session_token={token}"} if token else {}
+
+
+def _chat(client: TestClient, token: str | None) -> int:
+    response = client.post(
+        "/chat/stream",
+        json={"session_id": SHARED_SESSION, "user_message": "hello"},
+        headers=_cookie(token),
+    )
+    return response.status_code
+
+
+def _feedback(client: TestClient, token: str | None) -> int:
+    response = client.post(
+        "/feedback",
+        json={"session_id": SHARED_SESSION, "observation_id": "obs", "score": 1},
+        headers=_cookie(token),
+    )
+    return response.status_code
+
+
+@pytest.mark.parametrize("token", [None, "forged"])
+def test_session_routes_refuse_callers_without_an_auth_session(
+    client: TestClient,
+    chat_service: StubChatService,
+    langfuse: MagicMock,
+    token: str | None,
+) -> None:
+    assert _chat(client, token) == 401
+    assert _feedback(client, token) == 401
+    assert chat_service.sessions == []
+    langfuse.create_score.assert_not_called()
+
+
+def test_one_session_id_never_reaches_another_users_conversation(
+    client: TestClient, chat_service: StubChatService, langfuse: MagicMock
+) -> None:
+    for token in (ALICE, BOB, GUEST):
+        assert _chat(client, token) == 200
+        assert _feedback(client, token) == 200
+
+    expected = [f"{user}:{SHARED_SESSION}" for user in (ALICE, BOB, GUEST)]
+    assert chat_service.sessions == expected
+    scored = [call.kwargs["trace_id"] for call in langfuse.create_score.call_args_list]
+    assert scored == [trace_id_from_session(scope) for scope in expected]
+
+
+@pytest.mark.parametrize("token", [None, ALICE, GUEST])
+def test_eval_webhook_rejects_callers_without_the_secret(
+    client: TestClient, token: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EVAL_WEBHOOK_SECRET", "right")
+    get_settings.cache_clear()
+    try:
+        response = client.post(
+            "/evals/run", json={"payload": {"secret": "wrong"}}, headers=_cookie(token)
+        )
+    finally:
+        get_settings.cache_clear()
+    assert response.status_code == 401
+
+
+async def test_no_session_cookie_is_refused_without_asking_the_auth_service() -> None:
+    sessions = MagicMock()
+    request = Request({"type": "http", "headers": [(b"cookie", b"other=1")]})
+
+    with pytest.raises(HTTPException) as refused:
+        await dependencies.get_viewer(request, sessions)
+    assert refused.value.status_code == 401
+    sessions.viewer_for.assert_not_called()
+
+
+def _session_repository(handler: httpx.MockTransport) -> AuthSessionRepository:
+    return AuthSessionRepository(
+        httpx.AsyncClient(transport=handler, base_url="http://auth")
+    )
+
+
+@pytest.mark.parametrize(
+    ("user", "expected"),
+    [
+        ({"id": ALICE, "isAnonymous": None}, Viewer(user_id=ALICE)),
+        ({"id": GUEST, "isAnonymous": True}, Viewer(user_id=GUEST, is_anonymous=True)),
+    ],
+)
+async def test_session_lookup_forwards_the_cookie_and_reads_the_user(
+    user: dict[str, object], expected: Viewer
+) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["cookie"])
+        return httpx.Response(200, json={"user": user, "session": {}})
+
+    repository = _session_repository(httpx.MockTransport(handler))
+    cookie = "better-auth.session_token=abc.sig"
+
+    assert await repository.viewer_for(cookie) == expected
+    assert seen == [cookie]
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(200, content=b"null"),
+        httpx.Response(401),
+        httpx.Response(500),
+        httpx.Response(200, json={"unexpected": True}),
+    ],
+)
+async def test_any_session_lookup_failure_means_no_viewer(
+    response: httpx.Response,
+) -> None:
+    repository = _session_repository(httpx.MockTransport(lambda _: response))
+    assert await repository.viewer_for("better-auth.session_token=x") is None
+
+
+async def test_unreachable_auth_service_means_no_viewer() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    repository = _session_repository(httpx.MockTransport(handler))
+    assert await repository.viewer_for("better-auth.session_token=x") is None

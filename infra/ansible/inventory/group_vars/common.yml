@@ -5,13 +5,16 @@ app_environment: "production"
 
 backend_image: "{{ registry }}/{{ registry_owner }}/ctc-backend"
 frontend_image: "{{ registry }}/{{ registry_owner }}/ctc-frontend"
+auth_image: "{{ registry }}/{{ registry_owner }}/ctc-auth"
 backend_version: latest
 frontend_version: latest
+auth_version: latest
 
 postgres_host_port: 5432
 redis_host_port: 6379
 backend_host_port: 8000
 frontend_host_port: 8080
+auth_host_port: 3001
 
 postgres_db: ctc_db
 postgres_user: ctc
@@ -38,5 +41,6 @@ docker_add_deploy_user: true
 
 app_secrets:
   postgres_password: "{{ app_postgres_password }}"
+  better_auth_secret: "{{ better_auth_secret }}"
   turnstile_site_key: "{{ turnstile_site_key | default('') }}"
   turnstile_secret_key: "{{ turnstile_secret_key | default('') }}"

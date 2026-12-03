@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { Bookmark, Compass, FileText, Languages, Menu, Moon, Sun, X } from 'lucide-react';
+import {
+  Bookmark,
+  Compass,
+  FileText,
+  Languages,
+  LogOut,
+  Menu,
+  Moon,
+  Sun,
+  UserRound,
+  UserRoundCheck,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -24,10 +36,12 @@ import BrandTitle from '@/components/layout/BrandTitle/BrandTitle';
 import CamilleIcon from '@/components/layout/CamilleIcon/CamilleIcon';
 import CornerMark from '@/components/layout/CornerMark/CornerMark';
 import OicrLogo from '@/components/layout/OicrLogo/OicrLogo';
+import { LOGIN_PATH } from '@/constants/auth';
 import { AGENT_NAME } from '@/constants/chat';
 import { LANGUAGE_TARGETS } from '@/constants/language';
 import { useAppLanguage } from '@/hooks/useAppLanguage';
 import { cn } from '@/lib/utils';
+import { signOut, useSession } from '@/services/auth';
 import { useAppStore } from '@/store/appStore';
 
 interface SearchBarProps {
@@ -48,6 +62,7 @@ function SearchBar({ onOpenChat, onOpenBookmarks, onStartTour }: SearchBarProps)
   const toggleTheme = useAppStore((state) => state.toggleTheme);
   const bookmarkCount = useAppStore((state) => state.bookmarkedTrialRefs.length);
   const [languageOpen, setLanguageOpen] = useState(false);
+  const { data: session } = useSession();
   const current = LANGUAGE_TARGETS.find((option) => option.code === language);
 
   return (
@@ -92,6 +107,31 @@ function SearchBar({ onOpenChat, onOpenBookmarks, onStartTour }: SearchBarProps)
 
           <nav className="flex flex-col gap-1 px-3">
             <Separator className="mb-1.5" />
+            {session && !session.user.isAnonymous ? (
+              <>
+                <div className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <UserRoundCheck className="size-4 shrink-0" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium">{session.user.name}</span>
+                    <span className="text-muted-foreground truncate text-xs">
+                      {session.user.email}
+                    </span>
+                  </span>
+                </div>
+                <Button variant="ghost" className={MENU_ROW} onClick={() => void signOut()}>
+                  <LogOut data-icon="inline-start" />
+                  {t('auth.signOut')}
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" className={MENU_ROW} asChild>
+                <Link to={LOGIN_PATH}>
+                  <UserRound data-icon="inline-start" />
+                  {t('auth.signIn')}
+                </Link>
+              </Button>
+            )}
+            <Separator className="my-1.5" />
             <Button variant="ghost" className={MENU_ROW} onClick={onOpenBookmarks}>
               <Bookmark data-icon="inline-start" />
               {t('header.savedTrials')}

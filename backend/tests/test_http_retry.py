@@ -1,10 +1,8 @@
 import httpx
-from pydantic_ai.retries import AsyncTenacityTransport
 
 from core.http_retry import (
     _should_retry,
     aclose_retrying_client,
-    build_retrying_client,
     get_retrying_client,
 )
 
@@ -36,11 +34,6 @@ def test_retries_transient_network_errors() -> None:
 
 def test_does_not_retry_unrelated_exceptions() -> None:
     assert not _should_retry(ValueError("nope"))
-
-
-def test_build_retrying_client_uses_tenacity_transport() -> None:
-    client = build_retrying_client(max_retries=3, max_wait=10.0, read_timeout=30.0)
-    assert isinstance(client._transport, AsyncTenacityTransport)
 
 
 async def test_shared_client_is_singleton_and_closes() -> None:

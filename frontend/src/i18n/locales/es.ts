@@ -13,6 +13,36 @@ const es = {
     language: 'Idioma',
     useEnglish: 'Usar inglés',
   },
+  auth: {
+    signIn: 'Iniciar sesión',
+    signOut: 'Cerrar sesión',
+    createAccount: 'Crear cuenta',
+    account: 'Cuenta',
+    title: 'Inicia sesión en {{agent}}',
+    description: 'La cuenta es opcional. Puedes seguir usando {{agent}} sin una.',
+    name: 'Nombre',
+    email: 'Correo electrónico',
+    password: 'Contraseña',
+    passwordHint: 'Al menos {{min}} caracteres',
+    or: 'o',
+    continueWith: 'Continuar con {{provider}}',
+    comingSoon: 'Próximamente',
+    continueAnonymously: 'Continuar de forma anónima',
+    prompt: {
+      title: '¿Quieres iniciar sesión?',
+      description:
+        'La cuenta es opcional. Puedes iniciar sesión ahora o seguir conversando con {{agent}} de forma anónima.',
+    },
+    errors: {
+      invalidCredentials: 'El correo electrónico o la contraseña son incorrectos.',
+      emailTaken: 'Ya existe una cuenta con este correo electrónico.',
+      invalidEmail: 'Introduce un correo electrónico válido.',
+      passwordTooShort: 'La contraseña es demasiado corta.',
+      passwordTooLong: 'La contraseña es demasiado larga.',
+      tooManyAttempts: 'Demasiados intentos. Espera un momento y vuelve a intentarlo.',
+      generic: 'Algo salió mal. Inténtalo de nuevo.',
+    },
+  },
   languageGate: {
     title: 'Elija su idioma',
     description:

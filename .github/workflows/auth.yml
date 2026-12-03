@@ -1,0 +1,135 @@
+name: Auth CI
+
+on:
+  push:
+    paths:
+      - "auth/**"
+      - ".github/workflows/auth.yml"
+  pull_request:
+    paths:
+      - "auth/**"
+      - ".github/workflows/auth.yml"
+
+permissions:
+  contents: read
+  pull-requests: read
+  packages: write
+
+concurrency:
+  group: auth-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Decide whether to run
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          STAGING_BRANCH: ${{ vars.STAGING_BRANCH || 'staging' }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$BRANCH" = "$STAGING_BRANCH" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          open_prs=$(gh pr list --repo "$REPO" \
+            --head "$BRANCH" --state open --json number --jq 'length')
+          if [ "${open_prs:-0}" -gt 0 ]; then
+            echo "Branch $BRANCH has an open PR; skipping push CI."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  lint:
+    name: Lint
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: auth
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.11.0
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: auth/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Prettier
+        run: pnpm format:check
+
+  deps-scan:
+    name: Dependency scan
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Trivy dependency scan (full report)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: auth
+          scanners: vuln
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          exit-code: "0"
+          format: table
+          output: trivy-auth-deps.txt
+
+      - name: Trivy dependency scan (fail on fixable CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: auth
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Upload dependency scan report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: trivy-auth-deps
+          path: trivy-auth-deps.txt
+          if-no-files-found: ignore
+
+  image:
+    needs: [gate, lint]
+    if: needs.gate.outputs.run == 'true'
+    uses: ./.github/workflows/image.yml
+    with:
+      package: auth
+      channel: ${{ github.ref == format('refs/heads/{0}', vars.STAGING_BRANCH || 'staging') && 'staging' || 'ci' }}
+    secrets: inherit

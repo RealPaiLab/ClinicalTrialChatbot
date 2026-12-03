@@ -150,10 +150,31 @@ services:
       POSTGRES_HOST: postgres
       LANGFUSE_HOST: http://langfuse-web:3000
       REDIS_URL: redis://redis:6379/0
+      AUTH_SERVICE_URL: http://auth:3001
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  auth:
+    build:
+      context: ./auth
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      ENVIRONMENT: development
+      BETTER_AUTH_URL: http://localhost:5173
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      TRUSTED_ORIGINS: http://localhost:5173
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-ctc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ctcpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-ctc_db}
+    depends_on:
+      postgres:
         condition: service_healthy
     restart: unless-stopped
 

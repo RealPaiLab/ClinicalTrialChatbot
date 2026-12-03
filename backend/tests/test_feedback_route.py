@@ -9,8 +9,10 @@ from fastapi.testclient import TestClient
 
 import routes.feedback as feedback_module
 from core.config import Environment, Settings, get_settings
+from core.dependencies import get_viewer
 from core.langfuse import get_langfuse_client
 from routes.feedback import router
+from schemas.viewer import Viewer
 
 ClientFactory = Callable[[Environment], TestClient]
 
@@ -31,6 +33,7 @@ def make_client(langfuse: MagicMock, monkeypatch: pytest.MonkeyPatch) -> ClientF
         app = FastAPI()
         app.include_router(router)
         app.dependency_overrides[get_langfuse_client] = lambda: langfuse
+        app.dependency_overrides[get_viewer] = lambda: Viewer(user_id="u")
         # Pin the environment explicitly: init kwargs outrank .env, so whatever
         # ENVIRONMENT a developer happens to have set cannot steer these assertions.
         app.dependency_overrides[get_settings] = lambda: Settings(
@@ -64,7 +67,7 @@ def test_submit_feedback_scores_the_observation(
     assert response.json() == {"status": "ok"}
 
     kwargs = langfuse.create_score.call_args.kwargs
-    assert kwargs["trace_id"] == "trace-abc"
+    assert kwargs["trace_id"] == "trace-u:abc"
     assert kwargs["observation_id"] == "obs-1"
     assert kwargs["value"] == 0
     assert kwargs["name"] == "user-feedback"

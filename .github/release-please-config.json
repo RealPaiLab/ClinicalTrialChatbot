@@ -12,6 +12,11 @@
       "release-type": "node",
       "package-name": "frontend",
       "changelog-path": "CHANGELOG.md"
+    },
+    "auth": {
+      "release-type": "node",
+      "package-name": "auth",
+      "changelog-path": "CHANGELOG.md"
     }
   }
 }

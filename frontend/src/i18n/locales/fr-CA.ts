@@ -13,6 +13,37 @@ const frCa = {
     language: 'Langue',
     useEnglish: 'Utiliser l’anglais',
   },
+  auth: {
+    signIn: 'Se connecter',
+    signOut: 'Se déconnecter',
+    createAccount: 'Créer un compte',
+    account: 'Compte',
+    title: 'Se connecter à {{agent}}',
+    description:
+      'Un compte est facultatif. Vous pouvez continuer à utiliser {{agent}} sans compte.',
+    name: 'Nom',
+    email: 'Courriel',
+    password: 'Mot de passe',
+    passwordHint: 'Au moins {{min}} caractères',
+    or: 'ou',
+    continueWith: 'Continuer avec {{provider}}',
+    comingSoon: 'Bientôt disponible',
+    continueAnonymously: 'Continuer anonymement',
+    prompt: {
+      title: 'Voulez-vous vous connecter?',
+      description:
+        'Un compte est facultatif. Vous pouvez vous connecter maintenant ou continuer à discuter avec {{agent}} de façon anonyme.',
+    },
+    errors: {
+      invalidCredentials: 'Le courriel ou le mot de passe est incorrect.',
+      emailTaken: 'Un compte existe déjà avec ce courriel.',
+      invalidEmail: 'Entrez une adresse courriel valide.',
+      passwordTooShort: 'Le mot de passe est trop court.',
+      passwordTooLong: 'Le mot de passe est trop long.',
+      tooManyAttempts: 'Trop de tentatives. Veuillez patienter un moment et réessayer.',
+      generic: 'Une erreur est survenue. Veuillez réessayer.',
+    },
+  },
   languageGate: {
     title: 'Choisissez votre langue',
     description:

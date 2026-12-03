@@ -15,7 +15,9 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { TRIAL_STATUS, TRIAL_STATUSES } from '@/constants/trialStatus';
 import { TRIAL_SOURCE_CODES, TRIAL_SOURCES } from '@/constants/trialSources';
-import { debugTrialsQuery, type DebugSearchParams } from '@/services/debug';
+import { debugTrialsQuery } from '@/services/debug';
+import type { DebugSearchParams } from '@/types/debug';
+import FilterField from '@/components/debug/FilterField/FilterField';
 import TrialTable from '@/components/debug/TrialTable/TrialTable';
 
 const PAGE_SIZE = 10;
@@ -37,27 +39,6 @@ const splitList = (value: string): string[] =>
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
-
-interface FilterFieldProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-}
-
-function FilterField({ label, value, onChange, placeholder }: FilterFieldProps) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-eyebrow text-muted-foreground">{label}</span>
-      <Input
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        className="h-8 text-sm"
-      />
-    </label>
-  );
-}
 
 function DebugPage() {
   const { t } = useTranslation();

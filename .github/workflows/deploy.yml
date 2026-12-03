@@ -20,6 +20,7 @@ on:
         options:
           - backend
           - frontend
+          - auth
       version:
         description: Image version to deploy (e.g. 1.2.3)
         required: true

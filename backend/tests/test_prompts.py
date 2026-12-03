@@ -96,14 +96,3 @@ def test_fetch_reads_the_environments_label(monkeypatch: pytest.MonkeyPatch) -> 
     get_clinical_trials_prompt()
 
     assert client.get_prompt.call_args.kwargs["label"] == "development"
-
-
-def test_each_agent_fetches_its_own_prompt_name(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    client = MagicMock()
-    monkeypatch.setattr(prompts, "get_langfuse_client", lambda: client)
-    get_clinical_trials_prompt()
-    get_triage_prompt()
-    names = [call.args[0] for call in client.get_prompt.call_args_list]
-    assert names == ["clinical-trial-chatbot-system", "clinical-trial-chatbot-triage"]

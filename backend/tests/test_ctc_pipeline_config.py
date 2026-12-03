@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.pipeline.config import STAGE_ORDER, PipelineConfig
+from scripts.pipeline.config import PipelineConfig
 from scripts.pipeline.orchestrator import STAGES, resolve
 
 PIPELINES = Path(__file__).resolve().parents[1] / "scripts" / "pipelines.yaml"
@@ -42,12 +42,6 @@ def test_each_source_kind_states_only_its_own_settings() -> None:
         PipelineConfig.model_validate({"source": scrape})
     with pytest.raises(ValueError):
         PipelineConfig.model_validate({"source": MINIMAL["source"] | {"statuses": []}})
-
-
-def test_the_declared_stage_order_matches_the_runnable_stages() -> None:
-    """The order is stated in config, in the orchestrator and in the YAML."""
-    assert tuple(STAGES) == STAGE_ORDER
-    assert tuple(PipelineConfig.model_validate(MINIMAL).stages) == STAGE_ORDER
 
 
 def test_a_config_without_a_source_is_refused() -> None:

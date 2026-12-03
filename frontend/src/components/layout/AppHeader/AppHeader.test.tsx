@@ -3,6 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppHeader from './AppHeader';
 import { renderWithClient } from '@/test/render';
 
+vi.mock('@/services/auth', () => ({
+  useSession: () => ({ data: null }),
+  signOut: vi.fn(),
+}));
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
