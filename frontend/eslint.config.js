@@ -1,5 +1,7 @@
+import { fixupPluginRules } from '@eslint/compat';
 import js from '@eslint/js';
 import globals from 'globals';
+import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
@@ -20,9 +22,18 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/**/*.tsx'],
+    plugins: { react: fixupPluginRules(react) },
+    settings: { react: { version: 'detect' } },
+    rules: {
+      'react/no-multi-comp': 'error',
+    },
+  },
+  {
     files: ['**/*.test.{ts,tsx}', 'src/test/**'],
     rules: {
       'react-refresh/only-export-components': 'off',
+      'react/no-multi-comp': 'off',
     },
   },
 ]);

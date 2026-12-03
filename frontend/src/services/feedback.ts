@@ -1,12 +1,5 @@
 import { apiPost } from '@/services/api';
-
-export interface SubmitFeedbackParams {
-  sessionId: string;
-  observationId: string;
-  score: 0 | 1;
-  comment?: string;
-  suggestedNctNumbers?: string[];
-}
+import type { SubmitFeedbackParams } from '@/types/feedback';
 
 export async function submitFeedback({
   sessionId,
