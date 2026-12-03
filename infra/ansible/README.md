@@ -67,6 +67,19 @@ ansible-playbook playbooks/deploy.yml -e deploy_target=staging \
 **Rollback:** GitHub Actions → **Deploy** → *Run workflow*, pick the package and an older version.
 Manual (dispatch) runs skip migrations and only swap the image version.
 
+## Auth service rollout
+
+The auth service (`ctc-auth`, Better Auth) creates and migrates its own tables in the `auth`
+Postgres schema at startup; there is no separate migration step. To add it to an environment:
+
+1. Set `better_auth_secret` (production) or `staging_better_auth_secret` (staging) in
+   `secrets.yml` (`openssl rand -base64 32`).
+2. Make sure the image exists first: staging needs `ctc-auth:staging` (pushed by the `staging`
+   branch), production needs a released `auth-v*` tag. Otherwise the stack pull fails.
+3. As the admin, re-run `prepare.yml` (nginx `/api/auth/` route), then `app.yml` (`.env` with
+   the secret, compose with the new service).
+4. Later releases deploy like the others: `-e deploy_package=auth -e image_tag=X.Y.Z`.
+
 ## Privilege model
 
 - `prepare` / `langfuse` / `restore_db` run as the **admin/bootstrap user** (has sudo) → inventory
