@@ -2,14 +2,14 @@ name: Image
 
 # Reusable build+scan(+push) for one package's Docker image. The `channel` input picks what the
 # image is for, which decides both the tags and whether anything is pushed at all. Called by:
-#   backend.yml / frontend.yml  -> channel:ci       (build + scan only, at PR/CI time)
-#   backend.yml / frontend.yml  -> channel:staging  (push :staging + :staging-<sha>, staging branch)
+#   backend.yml / frontend.yml / auth.yml  -> channel:ci       (build + scan only, at PR/CI time)
+#   backend.yml / frontend.yml / auth.yml  -> channel:staging  (push :staging + :staging-<sha>, staging branch)
 #   build.yml (release tags)    -> channel:release  (push the semver tags + :latest)
 on:
   workflow_call:
     inputs:
       package:
-        description: "backend or frontend"
+        description: "backend, frontend or auth"
         required: true
         type: string
       channel:

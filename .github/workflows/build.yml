@@ -6,6 +6,7 @@ on:
     tags:
       - "backend-v*"
       - "frontend-v*"
+      - "auth-v*"
 
 permissions:
   contents: read
@@ -31,6 +32,7 @@ jobs:
           case "$REF_NAME" in
             backend-v*)  pkg="backend";  ver="${REF_NAME#backend-v}"  ;;
             frontend-v*) pkg="frontend"; ver="${REF_NAME#frontend-v}" ;;
+            auth-v*)     pkg="auth";     ver="${REF_NAME#auth-v}"     ;;
             *) echo "Unexpected tag: $REF_NAME"; exit 1 ;;
           esac
           {
