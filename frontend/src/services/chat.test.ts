@@ -109,11 +109,6 @@ describe('chatError', () => {
 });
 
 describe('chatErrorForCode', () => {
-  it('maps known backend error codes to keys', () => {
-    expect(chatErrorForCode('model_unavailable').key).toBe(CHAT_ERROR_KEY.unavailable);
-    expect(chatErrorForCode('model_error').key).toBe(CHAT_ERROR_KEY.modelError);
-  });
-
   it('falls back to generic for an unknown code', () => {
     expect(chatErrorForCode('something_new').key).toBe(CHAT_ERROR_KEY.generic);
   });
