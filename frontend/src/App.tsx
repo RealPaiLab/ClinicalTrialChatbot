@@ -11,6 +11,8 @@ import LanguageGate from '@/components/language/LanguageGate';
 import TurnstileGate from '@/components/turnstile/TurnstileGate';
 import HomePage from '@/pages/HomePage';
 import DebugPage from '@/pages/DebugPage';
+import LoginPage from '@/pages/LoginPage';
+import { LOGIN_PATH } from '@/constants/auth';
 import NotFoundPage from '@/pages/NotFoundPage';
 import TermsPage from '@/pages/TermsPage';
 import { config } from '@/config';
@@ -44,6 +46,7 @@ function App() {
             }
           />
           <Route path="/terms" element={<TermsPage />} />
+          <Route path={LOGIN_PATH} element={<LoginPage />} />
           {debugEnabled && <Route path="/debug" element={<DebugPage />} />}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

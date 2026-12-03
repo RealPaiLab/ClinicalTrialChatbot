@@ -81,6 +81,7 @@ export async function seedReturningVisitor(page: Page): Promise<void> {
           hasChosenLanguage: true,
           hasSeenTour: true,
           bookmarkedTrialRefs: [],
+          anonymousChosenAt: Date.now(),
         },
         version: 0,
       })

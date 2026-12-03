@@ -14,6 +14,12 @@ vi.mock('@/services/chat', async (importOriginal) => ({
   streamChat: vi.fn(),
 }));
 
+vi.mock('@/services/auth', () => ({
+  useSession: () => ({ data: null, isPending: false }),
+  fetchSession: async () => null,
+  signInAnonymously: async () => undefined,
+}));
+
 const REPLY = 'I found a trial that may fit. [CTC-4267848A] is recruiting in Toronto.';
 
 async function* streamWithTrials(): AsyncGenerator<StreamEvent> {
@@ -42,6 +48,7 @@ const sentMessages = () => vi.mocked(streamChat).mock.calls.map(([params]) => pa
 
 beforeEach(() => {
   vi.mocked(streamChat).mockReset().mockImplementation(streamWithTrials);
+  useAppStore.setState({ anonymousChosenAt: Date.now() });
 });
 
 describe('ChatPanel', () => {

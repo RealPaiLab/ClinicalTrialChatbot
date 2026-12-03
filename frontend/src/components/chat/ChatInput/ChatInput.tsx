@@ -15,6 +15,8 @@ import SelectedTrials from '@/components/chat/SelectedTrials/SelectedTrials';
 import type { Trial } from '@/types/trial';
 
 interface ChatInputProps {
+  /** Text to start with, e.g. a message typed before signing in. */
+  draft?: string;
   onSend: (text: string) => void;
   onStop: () => void;
   status: ChatStatus;
@@ -22,7 +24,14 @@ interface ChatInputProps {
   onRemoveContext: (trialRef: string) => void;
 }
 
-function ChatInput({ onSend, onStop, status, contextTrials, onRemoveContext }: ChatInputProps) {
+function ChatInput({
+  draft,
+  onSend,
+  onStop,
+  status,
+  contextTrials,
+  onRemoveContext,
+}: ChatInputProps) {
   const { t } = useTranslation();
 
   const handleSubmit = (message: PromptInputMessage) => {
@@ -53,7 +62,11 @@ function ChatInput({ onSend, onStop, status, contextTrials, onRemoveContext }: C
       )}
       <PromptInputBody>
         {/* Clears the help icon pinned in the corner. */}
-        <PromptInputTextarea placeholder={t('chat.placeholder')} className="min-h-14 pr-8" />
+        <PromptInputTextarea
+          placeholder={t('chat.placeholder')}
+          defaultValue={draft}
+          className="min-h-14 pr-8"
+        />
       </PromptInputBody>
       <PromptInputFooter>
         <PromptInputTools>

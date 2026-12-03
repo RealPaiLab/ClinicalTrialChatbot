@@ -13,6 +13,36 @@ const hi = {
     language: 'भाषा',
     useEnglish: 'अंग्रेज़ी का उपयोग करें',
   },
+  auth: {
+    signIn: 'साइन इन करें',
+    signOut: 'साइन आउट करें',
+    createAccount: 'खाता बनाएं',
+    account: 'खाता',
+    title: '{{agent}} में साइन इन करें',
+    description: 'खाता बनाना वैकल्पिक है। आप बिना खाते के भी {{agent}} का उपयोग जारी रख सकते हैं।',
+    name: 'नाम',
+    email: 'ईमेल',
+    password: 'पासवर्ड',
+    passwordHint: 'कम से कम {{min}} अक्षर',
+    or: 'या',
+    continueWith: '{{provider}} के साथ जारी रखें',
+    comingSoon: 'जल्द आ रहा है',
+    continueAnonymously: 'गुमनाम रूप से जारी रखें',
+    prompt: {
+      title: 'क्या आप साइन इन करना चाहेंगे?',
+      description:
+        'खाता बनाना वैकल्पिक है। आप अभी साइन इन कर सकते हैं, या {{agent}} से गुमनाम रूप से बातचीत जारी रख सकते हैं।',
+    },
+    errors: {
+      invalidCredentials: 'ईमेल या पासवर्ड गलत है।',
+      emailTaken: 'इस ईमेल से एक खाता पहले से मौजूद है।',
+      invalidEmail: 'एक मान्य ईमेल पता दर्ज करें।',
+      passwordTooShort: 'पासवर्ड बहुत छोटा है।',
+      passwordTooLong: 'पासवर्ड बहुत लंबा है।',
+      tooManyAttempts: 'बहुत अधिक प्रयास। कृपया थोड़ी देर रुककर फिर से प्रयास करें।',
+      generic: 'कुछ गलत हो गया। कृपया फिर से प्रयास करें।',
+    },
+  },
   languageGate: {
     title: 'अपनी भाषा चुनें',
     description:

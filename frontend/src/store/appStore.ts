@@ -37,6 +37,12 @@ interface AppState extends Workspace {
   conversationTitle: string | null;
   /** Mobile trial details drawer; kept here so the tour can open it. */
   trialDrawerOpen: boolean;
+  /** When the visitor last chose to chat without an account (epoch ms); the prompt stays away for a while. */
+  anonymousChosenAt: number | null;
+  /** A message typed before going to sign in, put back in the input on return. */
+  pendingMessage: string | null;
+  /** Signed-in user the chat belongs to: undefined until known, null when anonymous. */
+  viewerId: string | null | undefined;
 
   setTrials: (trials: Trial[]) => void;
   showTurn: (turn: ResultTurn) => void;
@@ -55,6 +61,9 @@ interface AppState extends Workspace {
   markLanguageChosen: () => void;
   startTour: (messages: ChatMessage[]) => void;
   endTour: () => void;
+  chooseAnonymous: () => void;
+  setPendingMessage: (pendingMessage: string | null) => void;
+  setViewerId: (viewerId: string | null) => void;
 }
 
 const without = (refs: string[], trialRef: string) => refs.filter((ref) => ref !== trialRef);
@@ -97,7 +106,13 @@ export const useAppStore = create<AppState>()(
       tour: null,
       conversationTitle: null,
       trialDrawerOpen: false,
+      anonymousChosenAt: null,
+      pendingMessage: null,
+      viewerId: undefined,
 
+      chooseAnonymous: () => set({ anonymousChosenAt: Date.now() }),
+      setPendingMessage: (pendingMessage) => set({ pendingMessage }),
+      setViewerId: (viewerId) => set({ viewerId }),
       setTrials: (trials) => set((state) => ({ ...placeTrials(state, trials), shownTurnId: null })),
       // Records an answer the first time it is shown, so a new answer and a revisited one take the same path.
       showTurn: (turn) =>
@@ -208,6 +223,7 @@ export const useAppStore = create<AppState>()(
         hasChosenLanguage: state.hasChosenLanguage,
         hasSeenTour: state.hasSeenTour,
         bookmarkedTrialRefs: state.bookmarkedTrialRefs,
+        anonymousChosenAt: state.anonymousChosenAt,
       }),
     }
   )

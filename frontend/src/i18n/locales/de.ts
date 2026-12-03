@@ -13,6 +13,37 @@ const de = {
     language: 'Sprache',
     useEnglish: 'Englisch verwenden',
   },
+  auth: {
+    signIn: 'Anmelden',
+    signOut: 'Abmelden',
+    createAccount: 'Konto erstellen',
+    account: 'Konto',
+    title: 'Bei {{agent}} anmelden',
+    description: 'Ein Konto ist optional. Sie können {{agent}} auch ohne Konto weiter nutzen.',
+    name: 'Name',
+    email: 'E-Mail',
+    password: 'Passwort',
+    passwordHint: 'Mindestens {{min}} Zeichen',
+    or: 'oder',
+    continueWith: 'Weiter mit {{provider}}',
+    comingSoon: 'Demnächst',
+    continueAnonymously: 'Anonym fortfahren',
+    prompt: {
+      title: 'Möchten Sie sich anmelden?',
+      description:
+        'Ein Konto ist optional. Sie können sich jetzt anmelden oder anonym mit {{agent}} weiterchatten.',
+    },
+    errors: {
+      invalidCredentials: 'E-Mail oder Passwort ist falsch.',
+      emailTaken: 'Für diese E-Mail-Adresse gibt es bereits ein Konto.',
+      invalidEmail: 'Geben Sie eine gültige E-Mail-Adresse ein.',
+      passwordTooShort: 'Das Passwort ist zu kurz.',
+      passwordTooLong: 'Das Passwort ist zu lang.',
+      tooManyAttempts:
+        'Zu viele Versuche. Bitte warten Sie einen Moment und versuchen Sie es erneut.',
+      generic: 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.',
+    },
+  },
   languageGate: {
     title: 'Wählen Sie Ihre Sprache',
     description:

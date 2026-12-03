@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import AccountMenu from '@/components/auth/AccountMenu/AccountMenu';
 import BrandTitle from '@/components/layout/BrandTitle/BrandTitle';
 import CamilleIcon from '@/components/layout/CamilleIcon/CamilleIcon';
 import LanguagePicker from '@/components/layout/LanguagePicker/LanguagePicker';
@@ -127,6 +128,7 @@ function AppHeader({ onOpenBookmarks, onStartTour }: AppHeaderProps) {
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
+        <AccountMenu />
       </div>
     </header>
   );
