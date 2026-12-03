@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -25,8 +25,10 @@ from evals.schemas.turn import Turn
 from models.location import Location
 from models.trial import Trial
 from models.trial_site import TrialSite
+from schemas.chat import ChatResult
 from schemas.glossary import GlossaryDefinition, GlossarySource
 from schemas.trial import TrialCitation, TrialSearchPage, TrialSiteInfo
+from schemas.viewer import Viewer
 
 
 def make_citation(
@@ -398,3 +400,37 @@ def make_source_trial(
         ],
     }
     return payload | overrides
+
+
+class StubChatService:
+    """Streams nothing and records which sessions reached it."""
+
+    def __init__(self) -> None:
+        self.sessions: list[str] = []
+
+    async def stream_chat(
+        self, session_id: str, user_message: str
+    ) -> AsyncIterator[ChatResult]:
+        self.sessions.append(session_id)
+        return
+        yield
+
+
+class StubAuthSessions:
+    """Maps a session cookie's token to a viewer, like the auth service would."""
+
+    def __init__(self, viewers: dict[str, Viewer]) -> None:
+        self._viewers = viewers
+
+    async def viewer_for(self, cookie_header: str) -> Viewer | None:
+        token = cookie_header.partition("=")[2]
+        return self._viewers.get(token)
+
+
+class StubTurnstile:
+    """Always verified."""
+
+    async def ensure_verified(
+        self, client_key: str, token: str | None, remote_ip: str | None
+    ) -> bool:
+        return True

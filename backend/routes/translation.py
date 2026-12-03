@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from core.access import Access, access
 from core.dependencies import get_translation_service
 from schemas.language import Language
 from schemas.translation import TrialTranslation
@@ -12,7 +13,7 @@ from services.translation_service import TranslationService
 router = APIRouter(prefix="/trials", tags=["translation"])
 
 
-@router.get("/{trial_ref}/translation")
+@router.get("/{trial_ref}/translation", openapi_extra=access(Access.PUBLIC))
 async def get_trial_translation(
     trial_ref: str,
     language: Annotated[Language, Query()],

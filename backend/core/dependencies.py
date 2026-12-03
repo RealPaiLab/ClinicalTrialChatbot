@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 from functools import lru_cache, partial
+from typing import Annotated
+
+import httpx
+from fastapi import Depends, HTTPException, Request, status
 
 from core.config import get_settings
 from core.database import ReadOnlySessionFactory, create_isolated_session_factory
@@ -8,9 +12,14 @@ from core.embeddings import get_embedder
 from core.http_retry import get_retrying_client
 from core.kv.factory import get_key_value_store
 from core.redis import get_redis_client
+from repository.auth_session_repository import (
+    SESSION_COOKIE_NAMES,
+    AuthSessionRepository,
+)
 from repository.conversation.repository import ConversationRepository
 from repository.translation.cache import TranslationCache
 from repository.translation.factory import get_translation_provider
+from schemas.viewer import Viewer
 from services.chat_service import ChatService
 from services.conversation_service import ConversationService
 from services.data_freshness_service import DataFreshnessService
@@ -35,6 +44,40 @@ def get_conversation_repository() -> ConversationRepository:
     return ConversationRepository(
         get_key_value_store(), ttl_seconds=get_settings().conversation_ttl_seconds
     )
+
+
+@lru_cache
+def get_auth_session_repository() -> AuthSessionRepository:
+    settings = get_settings()
+    return AuthSessionRepository(
+        httpx.AsyncClient(
+            base_url=settings.auth_service_url,
+            timeout=settings.auth_session_timeout_seconds,
+        )
+    )
+
+
+async def aclose_auth_session_repository() -> None:
+    """Close the auth service client (call on app shutdown). No-op if never built."""
+    if get_auth_session_repository.cache_info().currsize:
+        await get_auth_session_repository().aclose()
+        get_auth_session_repository.cache_clear()
+
+
+async def get_viewer(
+    request: Request,
+    sessions: Annotated[AuthSessionRepository, Depends(get_auth_session_repository)],
+) -> Viewer:
+    """The caller's auth session (anonymous ones included); 401 without one."""
+    has_cookie = any(name in request.cookies for name in SESSION_COOKIE_NAMES)
+    viewer = (
+        await sessions.viewer_for(request.headers.get("cookie", ""))
+        if has_cookie
+        else None
+    )
+    if viewer is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+    return viewer
 
 
 @lru_cache

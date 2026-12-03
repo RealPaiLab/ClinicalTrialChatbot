@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     langfuse_seed_prompt: bool = True
     langfuse_capture_content: bool | None = None
 
+    auth_service_url: str = "http://localhost:3001"
+    auth_session_timeout_seconds: float = 3.0
+
     conversation_store: str = "memory"
     redis_url: str = "redis://localhost:6379/0"
     conversation_ttl_seconds: int = 3600

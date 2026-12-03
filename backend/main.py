@@ -8,9 +8,14 @@ from sqlalchemy import text
 from agents.clinical_trials.prompts import ensure_clinical_trials_prompt_seeded
 from agents.input_triage.prompts import ensure_triage_prompt_seeded
 from agents.translation.prompts import ensure_translation_prompt_seeded
+from core.access import Access, access
 from core.config import get_settings
 from core.database import engine, read_engine
-from core.dependencies import aclose_translation_provider, get_vocabulary_service
+from core.dependencies import (
+    aclose_auth_session_repository,
+    aclose_translation_provider,
+    get_vocabulary_service,
+)
 from core.embeddings import get_embedder
 from core.exception_handlers import register_exception_handlers
 from core.http_retry import aclose_retrying_client
@@ -38,6 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     await aclose_retrying_client()
     await aclose_translation_provider()
     await aclose_redis_client()
+    await aclose_auth_session_repository()
     await engine.dispose()
     await read_engine.dispose()
 
@@ -53,6 +59,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_allow_origins,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -72,7 +79,7 @@ if not get_settings().is_production:
     app.include_router(debug.router)
 
 
-@app.get("/health")
+@app.get("/health", openapi_extra=access(Access.PUBLIC))
 async def health() -> dict[str, str]:
     try:
         async with engine.connect() as conn:
