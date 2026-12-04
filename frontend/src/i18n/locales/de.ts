@@ -199,6 +199,18 @@ const de = {
     unavailable: 'Details derzeit nicht verfügbar',
     close: 'Gespeicherte Studien schließen',
   },
+  history: {
+    open: 'Frühere Gespräche',
+    title: 'Frühere Gespräche',
+    emptyTitle: 'Noch keine Gespräche',
+    emptyHint: 'Gespräche, die Sie angemeldet führen, erscheinen hier.',
+    untitled: 'Gespräch ohne Titel',
+    delete: 'Gespräch löschen',
+    confirmDelete: 'Löschen',
+    cancel: 'Abbrechen',
+    failed: 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.',
+    close: 'Frühere Gespräche schließen',
+  },
   export: {
     preparing: 'Ihr PDF wird erstellt',
     ready: 'Ihr PDF wird heruntergeladen',

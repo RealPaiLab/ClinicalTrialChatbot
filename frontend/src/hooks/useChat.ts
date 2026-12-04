@@ -8,9 +8,12 @@ import {
   SELECTED_TRIALS_PROMPT,
   StreamEventType,
 } from '@/constants/chat';
+import { restoredConversation } from '@/lib/conversation';
 import { chatError, chatErrorForCode, streamChat } from '@/services/chat';
+import { CONVERSATIONS_QUERY_ROOT } from '@/services/conversations';
 import { TRIAL_QUERY_ROOT, trialQuery } from '@/services/trials';
 import { useAppStore } from '@/store/appStore';
+import type { ConversationDetail } from '@/types/conversation';
 import type { ChatMessage } from '@/types/trial';
 
 interface UseChatOptions {
@@ -25,6 +28,8 @@ interface UseChatResult {
   sendMessage: (text: string, contextTrialRefs?: string[]) => Promise<void>;
   stop: () => void;
   reset: () => void;
+  /** Continues a stored conversation: its id becomes the session, its answers the map. */
+  open: (detail: ConversationDetail) => void;
 }
 
 /** One conversation: streams replies and puts the trials each turn returns on the map. */
@@ -98,6 +103,7 @@ export function useChat({ getTurnstileToken, verificationId }: UseChatOptions): 
             followUpQuestions: event.data.followUpQuestions,
             observationId: event.data.observationId,
           });
+          void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_ROOT, exact: true });
           const store = useAppStore.getState();
           if (event.data.conversationTitle) {
             store.setConversationTitle(event.data.conversationTitle);
@@ -138,5 +144,18 @@ export function useChat({ getTurnstileToken, verificationId }: UseChatOptions): 
     useAppStore.getState().reset();
   };
 
-  return { messages, status, sessionId, sendMessage, stop, reset };
+  const open = (detail: ConversationDetail) => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    const restored = restoredConversation(detail);
+    for (const trial of detail.trials) {
+      queryClient.setQueryData(trialQuery(trial.trialRef).queryKey, trial);
+    }
+    setSessionId(detail.id);
+    setMessages(restored.messages);
+    setStatus('ready');
+    useAppStore.getState().restoreConversation(detail.title, restored.turns);
+  };
+
+  return { messages, status, sessionId, sendMessage, stop, reset, open };
 }

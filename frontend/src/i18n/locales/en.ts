@@ -186,6 +186,18 @@ const en = {
     unavailable: 'Details unavailable right now',
     close: 'Close saved trials',
   },
+  history: {
+    open: 'Past conversations',
+    title: 'Past conversations',
+    emptyTitle: 'No conversations yet',
+    emptyHint: 'Conversations you have while signed in appear here.',
+    untitled: 'Untitled conversation',
+    delete: 'Delete conversation',
+    confirmDelete: 'Delete',
+    cancel: 'Cancel',
+    failed: 'Something went wrong. Please try again.',
+    close: 'Close past conversations',
+  },
   export: {
     preparing: 'Building your PDF',
     ready: 'Your PDF is downloading',
