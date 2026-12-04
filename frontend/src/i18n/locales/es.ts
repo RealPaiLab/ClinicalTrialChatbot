@@ -192,6 +192,18 @@ const es = {
     unavailable: 'Detalles no disponibles en este momento',
     close: 'Cerrar los ensayos guardados',
   },
+  history: {
+    open: 'Conversaciones anteriores',
+    title: 'Conversaciones anteriores',
+    emptyTitle: 'Aún no hay conversaciones',
+    emptyHint: 'Aquí aparecen las conversaciones que tengas con la sesión iniciada.',
+    untitled: 'Conversación sin título',
+    delete: 'Eliminar conversación',
+    confirmDelete: 'Eliminar',
+    cancel: 'Cancelar',
+    failed: 'Algo salió mal. Inténtalo de nuevo.',
+    close: 'Cerrar conversaciones anteriores',
+  },
   export: {
     preparing: 'Creando su PDF',
     ready: 'Su PDF se está descargando',

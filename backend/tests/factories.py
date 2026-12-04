@@ -6,6 +6,12 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 from pydantic_ai import RunContext
+from pydantic_ai.conversation_store import (
+    ConversationEntry,
+    ConversationRecord,
+    ConversationStore,
+    InMemoryConversationStore,
+)
 from pydantic_ai.messages import (
     ModelMessage,
     ModelResponse,
@@ -18,6 +24,8 @@ from pydantic_ai.usage import RunUsage
 from redis.exceptions import RedisError
 
 from agents.clinical_trials.dependencies import AgentDeps
+from core.kv.base import KeyValueStore
+from core.kv.memory import InMemoryKeyValueStore
 from evals.schemas.expected import ExpectedOutput
 from evals.schemas.sample import EvalSample
 from evals.schemas.tool_call import ToolCall
@@ -25,10 +33,12 @@ from evals.schemas.turn import Turn
 from models.location import Location
 from models.trial import Trial
 from models.trial_site import TrialSite
+from repository.conversation.repository import ConversationRepository
 from schemas.chat import ChatResult
 from schemas.glossary import GlossaryDefinition, GlossarySource
 from schemas.trial import TrialCitation, TrialSearchPage, TrialSiteInfo
 from schemas.viewer import Viewer
+from services.conversation_service import ConversationService
 
 
 def make_citation(
@@ -403,15 +413,17 @@ def make_source_trial(
 
 
 class StubChatService:
-    """Streams nothing and records which sessions reached it."""
+    """Streams nothing and records which user-scoped sessions reached it."""
 
     def __init__(self) -> None:
         self.sessions: list[str] = []
 
     async def stream_chat(
-        self, session_id: str, user_message: str
+        self, session_id: str, user_message: str, viewer: Viewer | None = None
     ) -> AsyncIterator[ChatResult]:
-        self.sessions.append(session_id)
+        self.sessions.append(
+            viewer.conversation_id(session_id) if viewer else session_id
+        )
         return
         yield
 
@@ -425,6 +437,33 @@ class StubAuthSessions:
     async def viewer_for(self, cookie_header: str) -> Viewer | None:
         token = cookie_header.partition("=")[2]
         return self._viewers.get(token)
+
+
+class CountingConversationStore(InMemoryConversationStore):
+    """The in-memory durable store, counting reads so tests can see Postgres load."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.reads = 0
+
+    async def read_record(self, conversation_id: str) -> ConversationRecord | None:
+        self.reads += 1
+        return await super().read_record(conversation_id)
+
+    async def read_history(
+        self, head_id: str | None, *, limit: int | None = None
+    ) -> list[ConversationEntry]:
+        self.reads += 1
+        return await super().read_history(head_id, limit=limit)
+
+
+def make_conversation_service(
+    durable: ConversationStore | None = None,
+    kv: KeyValueStore | None = None,
+) -> ConversationService:
+    """A service on an in-memory cache, optionally backed by a durable store."""
+    cache = ConversationRepository(kv or InMemoryKeyValueStore(), ttl_seconds=3600)
+    return ConversationService(cache, durable)
 
 
 class StubTurnstile:

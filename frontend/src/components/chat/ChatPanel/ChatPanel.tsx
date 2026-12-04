@@ -5,6 +5,7 @@ import ChatDisclaimer from '@/components/chat/ChatDisclaimer/ChatDisclaimer';
 import ChatHeader from '@/components/chat/ChatHeader/ChatHeader';
 import ChatInput from '@/components/chat/ChatInput/ChatInput';
 import ChatMessages from '@/components/chat/ChatMessages/ChatMessages';
+import ConversationHistorySheet from '@/components/chat/ConversationHistorySheet/ConversationHistorySheet';
 import FollowUpChips from '@/components/chat/FollowUpChips/FollowUpChips';
 import { useTurnstile } from '@/components/turnstile/TurnstileContext';
 import { ASK_AI_PROMPT_PREFIX, ASK_AI_PROMPT_SUFFIX, ChatRole } from '@/constants/chat';
@@ -12,6 +13,7 @@ import { useChat } from '@/hooks/useChat';
 import { useSignInGate } from '@/hooks/useSignInGate';
 import { useViewerReset } from '@/hooks/useViewerReset';
 import { useContextTrials } from '@/hooks/useWorkspace';
+import { useSession } from '@/services/auth';
 import { useAppStore } from '@/store/appStore';
 
 interface ChatPanelProps {
@@ -31,12 +33,16 @@ function ChatPanel({ onCitationClick, onShowTurn }: ChatPanelProps) {
     sendMessage: sendNow,
     stop,
     reset,
+    open: openConversation,
   } = useChat({
     getTurnstileToken,
     verificationId: turnstile.verificationId,
   });
   const { send: sendMessage, prompt } = useSignInGate((text, refs) => void sendNow(text, refs));
   useViewerReset(reset);
+  const { data: session } = useSession();
+  const signedIn = Boolean(session && !session.user.isAnonymous);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [draft, setDraft] = useState(() => useAppStore.getState().pendingMessage ?? undefined);
   const setPendingMessage = useAppStore((state) => state.setPendingMessage);
 
@@ -75,7 +81,10 @@ function ChatPanel({ onCitationClick, onShowTurn }: ChatPanelProps) {
 
   return (
     <div className="bg-card flex h-full flex-col">
-      <ChatHeader onNewConversation={reset} />
+      <ChatHeader
+        onNewConversation={reset}
+        onOpenHistory={signedIn ? () => setHistoryOpen(true) : undefined}
+      />
       <ChatMessages
         messages={displayMessages}
         sessionId={sessionId}
@@ -100,6 +109,15 @@ function ChatPanel({ onCitationClick, onShowTurn }: ChatPanelProps) {
         <ChatDisclaimer />
       </div>
       <SignInPrompt {...prompt} />
+      {signedIn && (
+        <ConversationHistorySheet
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          activeId={sessionId}
+          onOpenConversation={openConversation}
+          onActiveDeleted={reset}
+        />
+      )}
     </div>
   );
 }

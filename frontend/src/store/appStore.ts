@@ -56,6 +56,7 @@ interface AppState extends Workspace {
   toggleBookmark: (trialRef: string) => void;
   removeBookmark: (trialRef: string) => void;
   reset: () => void;
+  restoreConversation: (title: string | null, turns: ResultTurn[]) => void;
   toggleTheme: () => void;
   setLanguage: (language: LanguageCode) => void;
   markLanguageChosen: () => void;
@@ -184,6 +185,18 @@ export const useAppStore = create<AppState>()(
           resultTurns: [],
           shownTurnId: null,
           conversationTitle: null,
+        }),
+      // A reopened conversation starts from a clean map showing its latest answer, with every answer in the history.
+      restoreConversation: (conversationTitle, turns) =>
+        set({
+          trials: turns.at(-1)?.trials ?? [],
+          selectedTrialRef: null,
+          selectedSiteKey: null,
+          contextTrialRefs: [],
+          pinnedTrialRefs: [],
+          resultTurns: turns,
+          shownTurnId: turns.at(-1)?.id ?? null,
+          conversationTitle,
         }),
       toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
       setLanguage: (language) => set({ language }),

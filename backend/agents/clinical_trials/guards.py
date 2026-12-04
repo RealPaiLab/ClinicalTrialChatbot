@@ -220,7 +220,8 @@ def conversation_nct_numbers(history: list[ModelMessage]) -> set[str]:
 def _verified_ncts(ctx: RunContext[AgentDeps]) -> set[str]:
     """Registry numbers belonging to a trial a tool actually returned."""
     fetched = {c.nct_number for c in ctx.deps.fetched_trials.values() if c.nct_number}
-    return fetched | conversation_nct_numbers(ctx.messages)
+    compacted = set(ctx.deps.memory.compacted_ncts)
+    return fetched | compacted | conversation_nct_numbers(ctx.messages)
 
 
 def enforce_citations(
@@ -240,7 +241,9 @@ def enforce_citations(
         for ref in output.used_trial_refs
         if ref in ctx.deps.fetched_trials and ref in mentioned
     ]
-    surfaced = conversation_trial_refs(ctx.messages)
+    surfaced = conversation_trial_refs(ctx.messages) | set(
+        ctx.deps.memory.compacted_refs
+    )
     unverified = sorted(
         ref
         for ref in mentioned

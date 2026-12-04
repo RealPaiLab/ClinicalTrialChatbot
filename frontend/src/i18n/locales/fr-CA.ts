@@ -194,6 +194,18 @@ const frCa = {
     unavailable: 'Détails indisponibles pour le moment',
     close: 'Fermer les essais enregistrés',
   },
+  history: {
+    open: 'Conversations précédentes',
+    title: 'Conversations précédentes',
+    emptyTitle: 'Aucune conversation pour l’instant',
+    emptyHint: 'Les conversations que vous avez en étant connecté apparaissent ici.',
+    untitled: 'Conversation sans titre',
+    delete: 'Supprimer la conversation',
+    confirmDelete: 'Supprimer',
+    cancel: 'Annuler',
+    failed: 'Une erreur s’est produite. Veuillez réessayer.',
+    close: 'Fermer les conversations précédentes',
+  },
   export: {
     preparing: 'Création de votre PDF',
     ready: 'Votre PDF est en cours de téléchargement',

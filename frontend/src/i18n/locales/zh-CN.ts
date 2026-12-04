@@ -180,6 +180,18 @@ const zhCn = {
     unavailable: '暂时无法获取详情',
     close: '关闭已保存的试验',
   },
+  history: {
+    open: '以往对话',
+    title: '以往对话',
+    emptyTitle: '暂无对话',
+    emptyHint: '登录期间进行的对话会显示在这里。',
+    untitled: '未命名对话',
+    delete: '删除对话',
+    confirmDelete: '删除',
+    cancel: '取消',
+    failed: '出了点问题，请重试。',
+    close: '关闭以往对话',
+  },
   export: {
     preparing: '正在生成您的 PDF',
     ready: '您的 PDF 正在下载',

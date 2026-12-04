@@ -180,6 +180,18 @@ const yue = {
     unavailable: '而家攞唔到詳情',
     close: '閂咗儲低嘅試驗',
   },
+  history: {
+    open: '以往對話',
+    title: '以往對話',
+    emptyTitle: '暫時未有對話',
+    emptyHint: '登入期間嘅對話會喺呢度顯示。',
+    untitled: '未命名對話',
+    delete: '刪除對話',
+    confirmDelete: '刪除',
+    cancel: '取消',
+    failed: '出咗啲問題，請再試一次。',
+    close: '關閉以往對話',
+  },
   export: {
     preparing: '整緊你嘅 PDF',
     ready: '你嘅 PDF 下載緊',

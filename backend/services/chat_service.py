@@ -17,6 +17,9 @@ from core.langfuse import get_langfuse_client, trace_id_from_session
 from core.logger import get_logger
 from repository.glossary_repository import GlossaryRepository
 from schemas.chat import ChatResult
+from schemas.conversation import ConversationReply
+from schemas.viewer import Viewer
+from services.conversation_compaction_service import ConversationCompactionService
 from services.conversation_service import (
     ConversationService,
     turn_count,
@@ -37,10 +40,12 @@ class ChatService:
         conversation_service: ConversationService,
         trial_search: TrialSearch,
         vocabulary: VocabularyService | None = None,
+        compaction: ConversationCompactionService | None = None,
     ) -> None:
         self._conversation_service = conversation_service
         self._trial_search = trial_search
         self._vocabulary = vocabulary
+        self._compaction = compaction
         self._clinical_agent = get_clinical_trials_agent()
         self._triage_agent = get_input_triage_agent()
         self._langfuse = get_langfuse_client()
@@ -90,17 +95,19 @@ class ChatService:
         )
 
     async def stream_chat(
-        self, session_id: str, user_message: str
+        self, session_id: str, user_message: str, viewer: Viewer | None = None
     ) -> AsyncIterator[StreamItem]:
         deps = AgentDeps(
             trial_search=self._trial_search,
             glossary=GlossaryRepository(),
         )
+        # Same scoping as the feedback route, so its scores land on this trace.
+        traced_id = viewer.conversation_id(session_id) if viewer else session_id
 
         with (
-            propagate_attributes(session_id=session_id),
+            propagate_attributes(session_id=traced_id),
             self._langfuse.start_as_current_observation(
-                trace_context={"trace_id": trace_id_from_session(session_id)},
+                trace_context={"trace_id": trace_id_from_session(traced_id)},
                 name="chat-turn",
                 as_type="span",
                 input=user_message if self._capture_content else None,
@@ -109,8 +116,9 @@ class ChatService:
             try:
                 if self._vocabulary is not None:
                     await self._vocabulary.refresh()
-                history = await self._conversation_service.get_history(session_id)
-                deps.memory = await self._conversation_service.get_memory(session_id)
+                conversation = await self._conversation_service.load(session_id, viewer)
+                history = conversation.messages
+                deps.memory = conversation.memory.model_copy(deep=True)
                 deps.turn_index = turn_count(history) + 1
                 decision, category = await self._triage_turn(user_message, history)
                 if decision is TriageDecision.REFUSE and category is not None:
@@ -121,18 +129,30 @@ class ChatService:
                         "triage_category": category.value if category else None,
                     }
                 )
+                if self._compaction is not None:
+                    await self._compaction.compact(history, deps.memory)
+                model_history = ConversationCompactionService.model_history(
+                    history, deps.memory
+                )
                 async with self._clinical_agent.run_stream(
-                    user_message, deps=deps, message_history=history or None
+                    user_message, deps=deps, message_history=model_history or None
                 ) as result:
                     async for partial in result.stream_output(debounce_by=0.05):
                         yield partial
                     output = await result.get_output()
-                    messages = result.all_messages()
+                    new_messages = result.new_messages()
+                    usage = result.usage
 
                 if deps.memory.title is None and output.conversation_title:
                     deps.memory.title = output.conversation_title.strip() or None
-                await self._conversation_service.save_history(session_id, messages)
-                await self._conversation_service.save_memory(session_id, deps.memory)
+                reply = ConversationReply(
+                    message=output.message,
+                    used_trial_refs=output.used_trial_refs,
+                    follow_up_questions=output.follow_up_questions,
+                )
+                await self._conversation_service.save_turn(
+                    conversation, new_messages, usage, deps.memory, reply
+                )
                 chat_result = self._to_chat_result(output, deps)
                 observation_id = self._langfuse.get_current_observation_id() or ""
                 chat_result.observation_id = observation_id

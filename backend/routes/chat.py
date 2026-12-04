@@ -43,7 +43,7 @@ async def stream_chat(
             return
         try:
             async for item in chat_service.stream_chat(
-                viewer.conversation_id(request.session_id), request.user_message
+                request.session_id, request.user_message, viewer
             ):
                 event_type = (
                     "ChatResult" if isinstance(item, ChatResult) else "AgentResponse"

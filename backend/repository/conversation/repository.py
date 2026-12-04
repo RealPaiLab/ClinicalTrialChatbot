@@ -1,74 +1,65 @@
-"""A session's conversation history and agent scratchpad, over a key-value store."""
+"""Whole-conversation snapshots in the key-value store: the read path for every chat."""
 
 from __future__ import annotations
 
-from pydantic import ValidationError
-from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic_ai.conversation_store import ConversationRecord
+from pydantic_ai.messages import ModelMessage
+from pydantic_ai.usage import RunUsage
 
 from core.kv.base import KeyValueStore
 from core.logger import get_logger
+from schemas.conversation import ConversationReply
 from schemas.memory import ConversationMemory
 
 logger = get_logger(__name__)
 
-_KEY_VERSION = "v1"
+_KEY_VERSION = "v2"
 
 
-def _history_key(session_id: str) -> str:
-    return f"conv:{_KEY_VERSION}:{session_id}:history"
+class ConversationSnapshot(BaseModel):
+    """Everything a turn starts from; `record` mirrors the durable copy, if any."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    conversation_id: str
+    # The owner's user id when the conversation is persisted in Postgres, else None.
+    scope: str | None = None
+    record: ConversationRecord | None = None
+    messages: list[ModelMessage] = Field(default_factory=list)
+    usage: RunUsage = Field(default_factory=RunUsage)
+    memory: ConversationMemory = Field(default_factory=ConversationMemory)
+    # One per turn, in order: what the patient saw after the guardrails ran.
+    replies: list[ConversationReply] = Field(default_factory=list)
 
 
-def _memory_key(session_id: str) -> str:
-    return f"conv:{_KEY_VERSION}:{session_id}:memory"
+def _key(conversation_id: str) -> str:
+    return f"conv:{_KEY_VERSION}:{conversation_id}"
 
 
 class ConversationRepository:
-    """Serializes a session's messages and scratchpad under one TTL."""
+    """Snapshots under one sliding TTL; an unreadable one reads as a miss."""
 
     def __init__(self, store: KeyValueStore, *, ttl_seconds: int) -> None:
         self._store = store
         self._ttl_seconds = ttl_seconds
 
-    async def get_conversation(self, session_id: str) -> list[ModelMessage]:
-        """Return the session's messages, or an empty list if none/expired."""
-        raw = await self._store.get(_history_key(session_id))
+    async def get(self, conversation_id: str) -> ConversationSnapshot | None:
+        raw = await self._store.get(_key(conversation_id))
         if raw is None:
-            return []
+            return None
         try:
-            return ModelMessagesTypeAdapter.validate_json(raw)
+            return ConversationSnapshot.model_validate_json(raw)
         except ValidationError as exc:
-            logger.warning("Stored history is unreadable, dropping it: %s", exc)
-            return []
+            logger.warning("Cached conversation is unreadable, dropping it: %s", exc)
+            return None
 
-    async def save_conversation(
-        self, session_id: str, messages: list[ModelMessage]
-    ) -> None:
-        """Persist the session's full message history."""
+    async def put(self, snapshot: ConversationSnapshot) -> None:
         await self._store.set(
-            _history_key(session_id),
-            ModelMessagesTypeAdapter.dump_json(messages),
+            _key(snapshot.conversation_id),
+            snapshot.model_dump_json().encode("utf-8"),
             ttl_seconds=self._ttl_seconds,
         )
 
-    async def get_memory(self, session_id: str) -> ConversationMemory:
-        """Return the session's scratchpad, or an empty one if none/expired."""
-        raw = await self._store.get(_memory_key(session_id))
-        if raw is None:
-            return ConversationMemory()
-        try:
-            return ConversationMemory.model_validate_json(raw)
-        except ValidationError as exc:
-            logger.warning("Stored scratchpad is unreadable, dropping it: %s", exc)
-            return ConversationMemory()
-
-    async def save_memory(self, session_id: str, memory: ConversationMemory) -> None:
-        """Persist the session's scratchpad."""
-        await self._store.set(
-            _memory_key(session_id),
-            memory.model_dump_json().encode("utf-8"),
-            ttl_seconds=self._ttl_seconds,
-        )
-
-    async def clear(self, session_id: str) -> None:
-        """Drop the session's history and scratchpad."""
-        await self._store.delete(_history_key(session_id), _memory_key(session_id))
+    async def evict(self, conversation_id: str) -> None:
+        await self._store.delete(_key(conversation_id))
