@@ -48,6 +48,7 @@ def get_clinical_trials_agent() -> Agent[AgentDeps, AgentResponse]:
         output_type=AgentResponse,
         toolsets=[toolset],
         retries={"tools": get_settings().agent_tool_calls_limit, "output": 1},
+        end_strategy="early",
     )
 
     @agent.instructions

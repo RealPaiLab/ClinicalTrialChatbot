@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-import httpx
+import httpx2
 
 from repository.glossary_repository import GlossaryRepository
 from schemas.glossary import GlossarySource
@@ -12,14 +12,14 @@ _GLOSSARY_HIT = {
 }
 
 
-def _repo(handler: Callable[[httpx.Request], httpx.Response]) -> GlossaryRepository:
-    return GlossaryRepository(transport=httpx.MockTransport(handler))
+def _repo(handler: Callable[[httpx2.Request], httpx2.Response]) -> GlossaryRepository:
+    return GlossaryRepository(transport=httpx2.MockTransport(handler))
 
 
 async def test_cancer_terms_uses_patient_glossary() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         assert "/Terms/search/Cancer.gov/Patient/en/" in str(request.url)
-        return httpx.Response(200, json=_GLOSSARY_HIT)
+        return httpx2.Response(200, json=_GLOSSARY_HIT)
 
     result = await _repo(handler).define("metastatic", GlossarySource.CANCER_TERMS)
 
@@ -29,9 +29,9 @@ async def test_cancer_terms_uses_patient_glossary() -> None:
 
 
 async def test_genetics_uses_health_professional_glossary() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         assert "/Terms/search/Genetics/HealthProfessional/en/" in str(request.url)
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "results": [
@@ -50,11 +50,11 @@ async def test_genetics_uses_health_professional_glossary() -> None:
 
 
 async def test_drugs_use_drug_search_and_resolve_brand_name() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         url = str(request.url)
         assert "/Drugs/search" in url
         assert "query=gleevec" in url
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "results": [
@@ -74,14 +74,14 @@ async def test_drugs_use_drug_search_and_resolve_brand_name() -> None:
 
 
 async def test_returns_empty_on_http_error() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500)
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(500)
 
     assert await _repo(handler).define("x", GlossarySource.CANCER_TERMS) == []
 
 
 async def test_returns_empty_for_blank_term() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         raise AssertionError("should not call the API for a blank term")
 
     assert await _repo(handler).define("   ", GlossarySource.DRUGS) == []

@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Iterable, Sequence
 from itertools import product
 
-import httpx
+import httpx2
 from pydantic import JsonValue
 
 from core.http_retry import build_retrying_client
@@ -34,14 +34,14 @@ class UlinkScrapeSource:
         base_url: str,
         statuses: Sequence[str],
         concurrency: int = 4,
-        transport: httpx.AsyncBaseTransport | None = None,
+        transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = base_url
         self._statuses = tuple(statuses)
         self._concurrency = concurrency
         self._transport = transport
 
-    def _client(self) -> httpx.AsyncClient:
+    def _client(self) -> httpx2.AsyncClient:
         return build_retrying_client(
             max_retries=MAX_RETRIES,
             max_wait=MAX_WAIT_SECONDS,

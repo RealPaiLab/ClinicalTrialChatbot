@@ -169,7 +169,8 @@ def _tool_returns(history: list[ModelMessage]) -> Iterator[str]:
         if not isinstance(message, ModelRequest):
             continue
         for part in message.parts:
-            if isinstance(part, ToolReturnPart):
+            # A retried or failed call echoes the rejected input, not a tool result.
+            if isinstance(part, ToolReturnPart) and part.outcome == "success":
                 yield str(part.content)
 
 

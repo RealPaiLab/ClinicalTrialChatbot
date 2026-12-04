@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import httpx
+import httpx2
 import pytest
 from fastapi import HTTPException, Request
 from fastapi.dependencies.models import Dependant
@@ -200,9 +200,9 @@ async def test_no_session_cookie_is_refused_without_asking_the_auth_service() ->
     sessions.viewer_for.assert_not_called()
 
 
-def _session_repository(handler: httpx.MockTransport) -> AuthSessionRepository:
+def _session_repository(handler: httpx2.MockTransport) -> AuthSessionRepository:
     return AuthSessionRepository(
-        httpx.AsyncClient(transport=handler, base_url="http://auth")
+        httpx2.AsyncClient(transport=handler, base_url="http://auth")
     )
 
 
@@ -218,11 +218,11 @@ async def test_session_lookup_forwards_the_cookie_and_reads_the_user(
 ) -> None:
     seen: list[str] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen.append(request.headers["cookie"])
-        return httpx.Response(200, json={"user": user, "session": {}})
+        return httpx2.Response(200, json={"user": user, "session": {}})
 
-    repository = _session_repository(httpx.MockTransport(handler))
+    repository = _session_repository(httpx2.MockTransport(handler))
     cookie = "better-auth.session_token=abc.sig"
 
     assert await repository.viewer_for(cookie) == expected
@@ -232,22 +232,22 @@ async def test_session_lookup_forwards_the_cookie_and_reads_the_user(
 @pytest.mark.parametrize(
     "response",
     [
-        httpx.Response(200, content=b"null"),
-        httpx.Response(401),
-        httpx.Response(500),
-        httpx.Response(200, json={"unexpected": True}),
+        httpx2.Response(200, content=b"null"),
+        httpx2.Response(401),
+        httpx2.Response(500),
+        httpx2.Response(200, json={"unexpected": True}),
     ],
 )
 async def test_any_session_lookup_failure_means_no_viewer(
-    response: httpx.Response,
+    response: httpx2.Response,
 ) -> None:
-    repository = _session_repository(httpx.MockTransport(lambda _: response))
+    repository = _session_repository(httpx2.MockTransport(lambda _: response))
     assert await repository.viewer_for("better-auth.session_token=x") is None
 
 
 async def test_unreachable_auth_service_means_no_viewer() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("down", request=request)
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("down", request=request)
 
-    repository = _session_repository(httpx.MockTransport(handler))
+    repository = _session_repository(httpx2.MockTransport(handler))
     assert await repository.viewer_for("better-auth.session_token=x") is None

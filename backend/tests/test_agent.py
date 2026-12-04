@@ -168,6 +168,23 @@ def test_conversation_trial_refs_reads_tool_returns() -> None:
     assert conversation_trial_refs(history) == {"CTC-33333333"}
 
 
+def test_a_ref_only_echoed_by_a_rejected_call_stays_uncitable() -> None:
+    history: list[ModelMessage] = [
+        ModelRequest(
+            parts=[
+                ToolReturnPart(
+                    tool_name="get_trial_details",
+                    content="No trial CTC-44444444 exists. Search before citing.",
+                    tool_call_id="c1",
+                    outcome="retried",
+                )
+            ]
+        ),
+    ]
+
+    assert conversation_trial_refs(history) == set()
+
+
 async def test_agent_scrubs_unverified_refs_from_message() -> None:
     """An invented ref is caught whichever registry prefix it wears."""
     deps = AgentDeps(trial_search=StubTrialSearch())

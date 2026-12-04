@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-import httpx
+import httpx2
 from pydantic import JsonValue
 
 from core.http_retry import build_retrying_client
@@ -27,7 +27,7 @@ class CtcApiSource:
         page_size: int = 100,
         concurrency: int = 5,
         on_page: PageCallback | None = None,
-        transport: httpx.AsyncBaseTransport | None = None,
+        transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._search_scope = search_scope
@@ -36,7 +36,7 @@ class CtcApiSource:
         self._on_page = on_page
         self._transport = transport
 
-    def _client(self) -> httpx.AsyncClient:
+    def _client(self) -> httpx2.AsyncClient:
         return build_retrying_client(
             max_retries=MAX_RETRIES,
             max_wait=MAX_WAIT_SECONDS,
@@ -74,7 +74,7 @@ class CtcApiSource:
             }
         )
 
-    async def _count(self, client: httpx.AsyncClient) -> int:
+    async def _count(self, client: httpx2.AsyncClient) -> int:
         response = await client.get(
             f"{self._base_url}/database/count",
             params={"searchScope": self._search_scope},
@@ -82,7 +82,7 @@ class CtcApiSource:
         return int(response.json()["totalCount"])
 
     async def _page(
-        self, client: httpx.AsyncClient, semaphore: asyncio.Semaphore, page: int
+        self, client: httpx2.AsyncClient, semaphore: asyncio.Semaphore, page: int
     ) -> list[JsonValue]:
         async with semaphore:
             response = await client.get(

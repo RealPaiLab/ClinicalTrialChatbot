@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 from pydantic import BaseModel, Field, ValidationError
 
 from core.logger import get_logger
@@ -29,7 +29,7 @@ class _SessionPayload(BaseModel):
 class AuthSessionRepository:
     """Forwards the caller's cookies to the auth service; any failure means none."""
 
-    def __init__(self, client: httpx.AsyncClient) -> None:
+    def __init__(self, client: httpx2.AsyncClient) -> None:
         self._client = client
 
     async def viewer_for(self, cookie_header: str) -> Viewer | None:
@@ -38,7 +38,7 @@ class AuthSessionRepository:
                 _SESSION_PATH, headers={"cookie": cookie_header}
             )
             response.raise_for_status()
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             logger.warning("Auth session lookup failed: %s", exc)
             return None
         if response.content in (b"", b"null"):

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import httpx
+import httpx2
 from selectolax.parser import HTMLParser
 
 from scripts.pipeline.sources.ulink import UlinkScrapeSource
@@ -101,16 +101,16 @@ async def test_every_listing_is_status_filtered_and_tags_come_from_the_index() -
     """Every page serves the same entries; two diagnoses list them, the rest none."""
     requests: list[tuple[str | None, int]] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         params = request.url.params
         requests.append((params.get("statut"), int(params["page"])))
         listed = params.get("pathology") in (None, "Neuroblastoma", "Wilms")
-        return httpx.Response(200, text=FIRST_PAGE if listed else EMPTY_LISTING)
+        return httpx2.Response(200, text=FIRST_PAGE if listed else EMPTY_LISTING)
 
     source = UlinkScrapeSource(
         base_url="https://u-link.test",
         statuses=["Open"],
-        transport=httpx.MockTransport(handler),
+        transport=httpx2.MockTransport(handler),
     )
 
     records = await source.load()

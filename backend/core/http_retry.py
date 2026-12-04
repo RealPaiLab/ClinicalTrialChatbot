@@ -2,23 +2,27 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-import httpx
-from pydantic_ai.retries import AsyncTenacityTransport, RetryConfig, wait_retry_after
+import httpx2
+from pydantic_ai.retries import (
+    AsyncHTTPX2TenacityTransport,
+    RetryConfig,
+    wait_retry_after,
+)
 from tenacity import retry_if_exception, stop_after_attempt, wait_exponential
 
 from core.config import get_settings
 
 _RETRYABLE_STATUS = {408, 429, 502, 503, 504}
 _RETRYABLE_NETWORK = (
-    httpx.TimeoutException,
-    httpx.ConnectError,
-    httpx.ReadError,
-    httpx.RemoteProtocolError,
+    httpx2.TimeoutException,
+    httpx2.ConnectError,
+    httpx2.ReadError,
+    httpx2.RemoteProtocolError,
 )
 
 
 def _should_retry(exc: BaseException) -> bool:
-    if isinstance(exc, httpx.HTTPStatusError):
+    if isinstance(exc, httpx2.HTTPStatusError):
         return exc.response.status_code in _RETRYABLE_STATUS
     return isinstance(exc, _RETRYABLE_NETWORK)
 
@@ -28,10 +32,10 @@ def build_retrying_client(
     max_retries: int,
     max_wait: float,
     read_timeout: float,
-    wrapped: httpx.AsyncBaseTransport | None = None,
-) -> httpx.AsyncClient:
-    """An httpx.AsyncClient that retries transient failures with backoff."""
-    transport = AsyncTenacityTransport(
+    wrapped: httpx2.AsyncBaseTransport | None = None,
+) -> httpx2.AsyncClient:
+    """An httpx2.AsyncClient that retries transient failures with backoff."""
+    transport = AsyncHTTPX2TenacityTransport(
         config=RetryConfig(
             retry=retry_if_exception(_should_retry),
             wait=wait_retry_after(
@@ -44,14 +48,14 @@ def build_retrying_client(
         wrapped=wrapped,
         validate_response=lambda response: response.raise_for_status(),
     )
-    return httpx.AsyncClient(
+    return httpx2.AsyncClient(
         transport=transport,
-        timeout=httpx.Timeout(read_timeout, connect=10.0),
+        timeout=httpx2.Timeout(read_timeout, connect=10.0),
     )
 
 
 @lru_cache
-def get_retrying_client() -> httpx.AsyncClient:
+def get_retrying_client() -> httpx2.AsyncClient:
     """Process-wide shared retrying client (injected into all model providers)."""
     settings = get_settings()
     return build_retrying_client(

@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-import httpx
+import httpx2
 from sqlalchemy import bindparam, or_, select, update
 
 from core.config import get_settings
@@ -128,7 +128,7 @@ def parse_region(payload: object) -> tuple[str | None, str | None] | None:
 
 
 async def _forward(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
     semaphore: asyncio.Semaphore,
     location_id: uuid.UUID,
     address: str,
@@ -147,7 +147,7 @@ async def _forward(
                 },
             )
             parsed = parse_coordinates(response.json())
-        except httpx.HTTPError, AttributeError, TypeError, ValueError:
+        except httpx2.HTTPError, AttributeError, TypeError, ValueError:
             parsed = None
     if parsed is None:
         return None
@@ -155,7 +155,7 @@ async def _forward(
 
 
 async def _reverse(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
     semaphore: asyncio.Semaphore,
     location_id: uuid.UUID,
     lat: float,
@@ -176,7 +176,7 @@ async def _reverse(
                 },
             )
             parsed = parse_region(response.json())
-        except httpx.HTTPError, AttributeError, TypeError, ValueError:
+        except httpx2.HTTPError, AttributeError, TypeError, ValueError:
             parsed = None
     if parsed is None:
         return None
@@ -231,7 +231,7 @@ async def geocode(
     token: str | None = None,
     concurrency: int = DEFAULT_CONCURRENCY,
     limit: int | None = None,
-    transport: httpx.AsyncBaseTransport | None = None,
+    transport: httpx2.AsyncBaseTransport | None = None,
 ) -> GeocodeResult:
     access_token = token or get_settings().mapbox_token
     addresses = await _pending_coordinates(schema, limit)
