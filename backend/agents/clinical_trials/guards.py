@@ -2,21 +2,29 @@
 
 from __future__ import annotations
 
-import functools
 import json
 import re
-from collections.abc import Awaitable, Callable, Iterator, Mapping
-from dataclasses import replace
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
 
+from pydantic import BaseModel
 from pydantic_ai import ModelRetry, RunContext
-from pydantic_ai.messages import ModelMessage, ModelRequest, ToolReturnPart
+from pydantic_ai.capabilities import (
+    AbstractCapability,
+    AgentInstructions,
+    ValidatedToolArgs,
+)
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ToolCallPart,
+    ToolReturnPart,
+)
 from pydantic_ai.tools import ToolDefinition
 
 from agents.clinical_trials.dependencies import AgentDeps
 from agents.clinical_trials.output import AgentResponse
-from agents.clinical_trials.tool_schemas import ToolInput
 from agents.constants import AGENT_NAME
-from core.config import get_settings
 from schemas.trial import TrialCitation
 from schemas.trial_ref import TRIAL_REF_PATTERN
 from schemas.vocabulary import VocabField, Vocabulary, current_vocabulary
@@ -24,11 +32,6 @@ from utils.text import fold
 
 MEMORY_TOOL_NAME = "remember"
 MEMORY_CALLS_LIMIT = 3
-
-
-def count_tool_call(ctx: RunContext[AgentDeps]) -> None:
-    """Count one tool call against the per-run budget."""
-    ctx.deps.tool_calls += 1
 
 
 def _normalize(value: object) -> object:
@@ -40,56 +43,78 @@ def _normalize(value: object) -> object:
     return value
 
 
-def guard_duplicate_call(
-    ctx: RunContext[AgentDeps], tool: str, args: ToolInput
-) -> None:
-    """Reject an exact repeat of a previous call (ignoring the reasoning field)."""
-    payload = {
-        k: _normalize(v) for k, v in args.model_dump(exclude={"reasoning"}).items()
+def _call_signature(tool: str, args: ValidatedToolArgs) -> str:
+    """Identify a call by tool and normalized inputs, ignoring the reasoning field."""
+    fields = {
+        name: value
+        for model in args.values()
+        if isinstance(model, BaseModel)
+        for name, value in model.model_dump(exclude={"reasoning"}).items()
     }
-    signature = f"{tool}:{json.dumps(payload, sort_keys=True)}"
-    if signature in ctx.deps.seen_calls:
-        raise ModelRetry(
-            f"You already called {tool} with these exact parameters; it returns the "
-            "same result. Change your parameters or give your final answer."
-        )
-    ctx.deps.seen_calls.add(signature)
+    payload = {name: _normalize(value) for name, value in fields.items()}
+    return f"{tool}:{json.dumps(payload, sort_keys=True)}"
 
 
-def guarded[ArgsT: ToolInput, OutT](
-    func: Callable[[RunContext[AgentDeps], ArgsT], Awaitable[OutT]],
-) -> Callable[[RunContext[AgentDeps], ArgsT], Awaitable[OutT]]:
-    """Apply the per-call guards (count + duplicate rejection) to a tool."""
-
-    @functools.wraps(func)
-    async def wrapper(ctx: RunContext[AgentDeps], args: ArgsT) -> OutT:
-        count_tool_call(ctx)
-        guard_duplicate_call(ctx, func.__name__, args)
-        return await func(ctx, args)
-
-    return wrapper
+def _refusal_instruction(ctx: RunContext[AgentDeps]) -> str:
+    return ctx.deps.refusal_directive or ""
 
 
-def guarded_uncounted[ArgsT: ToolInput, OutT](
-    func: Callable[[RunContext[AgentDeps], ArgsT], Awaitable[OutT]],
-) -> Callable[[RunContext[AgentDeps], ArgsT], Awaitable[OutT]]:
-    """Reject exact repeats without spending the search budget."""
-
-    @functools.wraps(func)
-    async def wrapper(ctx: RunContext[AgentDeps], args: ArgsT) -> OutT:
-        guard_duplicate_call(ctx, func.__name__, args)
-        return await func(ctx, args)
-
-    return wrapper
+def _verified_context_instruction(ctx: RunContext[AgentDeps]) -> str:
+    return ctx.deps.verified_context or ""
 
 
-def tools_available(ctx: RunContext[AgentDeps], tool: ToolDefinition) -> bool:
-    """Hide tools when the budget is spent or the turn was refused by triage."""
-    if ctx.deps.refusal_directive is not None:
-        return False
-    if tool.name == MEMORY_TOOL_NAME:
-        return ctx.deps.memory_calls < MEMORY_CALLS_LIMIT
-    return ctx.deps.tool_calls < get_settings().agent_tool_calls_limit
+@dataclass
+class Guardrails(AbstractCapability[AgentDeps]):
+    """Per-run guards: named-trial checks, refusal gating, tool budget, repeat calls."""
+
+    tool_calls_limit: int
+    _spent: int = field(default=0, init=False, repr=False)
+    _memory_calls: int = field(default=0, init=False, repr=False)
+    _seen: set[str] = field(default_factory=set, init=False, repr=False)
+
+    async def for_run(self, ctx: RunContext[AgentDeps]) -> Guardrails:
+        return replace(self)
+
+    async def before_run(self, ctx: RunContext[AgentDeps]) -> None:
+        if ctx.deps.refusal_directive is None and isinstance(ctx.prompt, str):
+            await prefetch_referenced_trials(ctx.deps, ctx.prompt)
+
+    def get_instructions(self) -> AgentInstructions[AgentDeps]:
+        return [_refusal_instruction, _verified_context_instruction]
+
+    async def prepare_tools(
+        self, ctx: RunContext[AgentDeps], tool_defs: list[ToolDefinition]
+    ) -> list[ToolDefinition]:
+        if ctx.deps.refusal_directive is not None:
+            return []
+        return [tool for tool in tool_defs if self._available(tool.name)]
+
+    def _available(self, tool: str) -> bool:
+        if tool == MEMORY_TOOL_NAME:
+            return self._memory_calls < MEMORY_CALLS_LIMIT
+        return self._spent < self.tool_calls_limit
+
+    async def before_tool_execute(
+        self,
+        ctx: RunContext[AgentDeps],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: ValidatedToolArgs,
+    ) -> ValidatedToolArgs:
+        if call.tool_name != MEMORY_TOOL_NAME:
+            self._spent += 1
+        signature = _call_signature(call.tool_name, args)
+        if signature in self._seen:
+            raise ModelRetry(
+                f"You already called {call.tool_name} with these exact parameters; it "
+                "returns the same result. Change your parameters or give your final "
+                "answer."
+            )
+        self._seen.add(signature)
+        if call.tool_name == MEMORY_TOOL_NAME:
+            self._memory_calls += 1
+        return args
 
 
 VOCAB_ARGUMENTS: dict[str, VocabField] = {
@@ -120,8 +145,8 @@ def _with_enums(tool: ToolDefinition, vocabulary: Vocabulary) -> ToolDefinition:
     if not isinstance(properties, dict):
         return tool
     patched: dict[str, object] = {}
-    for name, field in VOCAB_ARGUMENTS.items():
-        allowed = vocabulary.allowed(field)
+    for name, vocab_field in VOCAB_ARGUMENTS.items():
+        allowed = vocabulary.allowed(vocab_field)
         prop = properties.get(name)
         if not allowed or not isinstance(prop, dict):
             continue
@@ -132,7 +157,7 @@ def _with_enums(tool: ToolDefinition, vocabulary: Vocabulary) -> ToolDefinition:
             **prop,
             "items": {**items, "enum": list(allowed)},
         }
-        per_source = vocabulary.per_source(field)
+        per_source = vocabulary.per_source(vocab_field)
         if len(per_source) > 1:
             description = str(prop.get("description") or "").rstrip()
             constrained["description"] = description + _by_registry(per_source)
@@ -195,7 +220,7 @@ def conversation_nct_numbers(history: list[ModelMessage]) -> set[str]:
 def _verified_ncts(ctx: RunContext[AgentDeps]) -> set[str]:
     """Registry numbers belonging to a trial a tool actually returned."""
     fetched = {c.nct_number for c in ctx.deps.fetched_trials.values() if c.nct_number}
-    return fetched | ctx.deps.known_ncts
+    return fetched | conversation_nct_numbers(ctx.messages)
 
 
 def enforce_citations(
@@ -215,10 +240,11 @@ def enforce_citations(
         for ref in output.used_trial_refs
         if ref in ctx.deps.fetched_trials and ref in mentioned
     ]
+    surfaced = conversation_trial_refs(ctx.messages)
     unverified = sorted(
         ref
         for ref in mentioned
-        if ref not in ctx.deps.fetched_trials and ref not in ctx.deps.known_refs
+        if ref not in ctx.deps.fetched_trials and ref not in surfaced
     ) + sorted(
         nct
         for nct in set(_NCT_PATTERN.findall(output.message))
