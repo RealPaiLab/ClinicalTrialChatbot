@@ -7,7 +7,11 @@ from pydantic_ai.capabilities import Capability, PrepareTools
 
 from agents.clinical_trials.dependencies import AgentDeps
 from agents.clinical_trials.guards import inject_vocabulary
-from agents.clinical_trials.memory import render_memory, render_title_lock
+from agents.clinical_trials.memory import (
+    render_memory,
+    render_summary,
+    render_title_lock,
+)
 from agents.clinical_trials.tools import (
     define_term,
     get_trial_details,
@@ -30,6 +34,10 @@ def glossary() -> Capability[AgentDeps]:
     return Capability(tools=[define_term], id="glossary")
 
 
+def _summary(ctx: RunContext[AgentDeps]) -> str:
+    return render_summary(ctx.deps.memory) or ""
+
+
 def _notes(ctx: RunContext[AgentDeps]) -> str:
     return render_memory(ctx.deps.memory) or ""
 
@@ -39,7 +47,9 @@ def _title_lock(ctx: RunContext[AgentDeps]) -> str:
 
 
 def patient_memory() -> Capability[AgentDeps]:
-    """The scratchpad tool and the notes and title it feeds back every turn."""
+    """The scratchpad tool, plus the summary, notes and title fed back each turn."""
     return Capability(
-        tools=[remember], instructions=[_notes, _title_lock], id="patient_memory"
+        tools=[remember],
+        instructions=[_summary, _notes, _title_lock],
+        id="patient_memory",
     )

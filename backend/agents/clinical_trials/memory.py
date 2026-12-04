@@ -14,6 +14,21 @@ patient's newest message contradicts a note, the message wins and you record the
 correction."""
 
 
+_SUMMARY_HEADER = """\
+# Earlier in this conversation
+
+The older turns of this conversation were condensed into the summary below; only the \
+most recent turns follow in full. Treat it as things already said: do not ask again \
+for anything here, and cite a trial from it only after fetching it again this turn."""
+
+
+def render_summary(memory: ConversationMemory) -> str | None:
+    """Render the condensed earlier turns, or None while nothing was condensed."""
+    if not memory.summary:
+        return None
+    return "\n\n".join([_SUMMARY_HEADER, memory.summary])
+
+
 def render_title_lock(memory: ConversationMemory) -> str | None:
     """Tell the agent the title is already set, so it stops producing one."""
     if memory.title is None:

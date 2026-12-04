@@ -1,29 +1,44 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from pydantic_ai import Agent
+from pydantic_ai.conversation_store import InMemoryConversationStore
 from pydantic_ai.messages import (
+    ModelMessage,
     ModelRequest,
     ModelResponse,
     TextPart,
     ToolReturnPart,
     UserPromptPart,
 )
+from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
+from pydantic_ai.usage import RequestUsage, RunUsage
 
 from agents.clinical_trials.agent import get_clinical_trials_agent
 from agents.clinical_trials.output import AgentResponse
+from agents.conversation_compaction.transcript import agent_reply
 from agents.input_triage.agent import get_input_triage_agent
 from core.kv.memory import InMemoryKeyValueStore
 from repository.conversation.repository import ConversationRepository
 from schemas.chat import ChatResult
+from schemas.conversation import ConversationReply
+from schemas.memory import ConversationMemory
+from schemas.viewer import Viewer
 from services.chat_service import ChatService
+from services.conversation_compaction_service import ConversationCompactionService
 from services.conversation_service import (
     ConversationService,
     recent_turns,
     turn_count,
     user_facing_turns,
 )
-from tests.factories import StubTrialSearch, make_citation, make_test_model
+from tests.factories import (
+    StubTrialSearch,
+    make_citation,
+    make_conversation_service,
+    make_test_model,
+)
 
 
 def _user_turn(text: str, *, with_tool: bool = False) -> list[object]:
@@ -166,10 +181,10 @@ async def test_history_persists_across_turns() -> None:
     ):
         async for _ in chat.stream_chat("s1", "turn one"):
             pass
-        after_first = len(await conversation.get_history("s1"))
+        after_first = len((await conversation.load("s1")).messages)
         async for _ in chat.stream_chat("s1", "turn two"):
             pass
-        after_second = len(await conversation.get_history("s1"))
+        after_second = len((await conversation.load("s1")).messages)
 
     assert after_first >= 2
     assert after_second > after_first
@@ -196,10 +211,10 @@ async def test_scratchpad_persists_across_turns() -> None:
     ):
         async for _ in chat.stream_chat("s1", "turn one"):
             pass
-        after_first = await conversation.get_memory("s1")
+        after_first = (await conversation.load("s1")).memory
         async for _ in chat.stream_chat("s1", "turn two"):
             pass
-        after_second = await conversation.get_memory("s1")
+        after_second = (await conversation.load("s1")).memory
 
     assert [n.turn for n in after_first.notes] == [1]
     # the second turn loaded the existing scratchpad instead of starting a fresh one
@@ -275,7 +290,7 @@ async def test_hallucinated_turn_is_flagged_in_langfuse() -> None:
 
 async def test_stream_reraises_on_failure() -> None:
     conversation = AsyncMock()
-    conversation.get_history.side_effect = RuntimeError("store down")
+    conversation.load.side_effect = RuntimeError("store down")
     chat = ChatService(conversation, trial_search=StubTrialSearch())
 
     with pytest.raises(RuntimeError, match="store down"):
@@ -298,9 +313,9 @@ async def test_reset_clears_history() -> None:
     ):
         async for _ in chat.stream_chat("s1", "hello"):
             pass
-    assert await conversation.get_history("s1")
+    assert (await conversation.load("s1")).messages
     await chat.reset("s1")
-    assert await conversation.get_history("s1") == []
+    assert (await conversation.load("s1")).messages == []
 
 
 async def test_refused_turn_runs_without_search_tools() -> None:
@@ -341,3 +356,106 @@ async def test_triage_failure_allows_turn() -> None:
             pass
 
     assert any(name == "semantic_search" for name, _ in search.calls)
+
+
+async def test_a_signed_in_turn_is_stored_with_what_the_patient_saw() -> None:
+    durable = InMemoryConversationStore()
+    conversation = make_conversation_service(durable)
+    citation = make_citation("CTC-11111111")
+    chat = _chat(
+        StubTrialSearch(results=[citation], by_ref={"CTC-11111111": citation}),
+        conversation,
+    )
+    model = make_test_model(
+        call_tools=["semantic_search"],
+        output={
+            "message": "see [CTC-11111111] and [CTC-99999999]",
+            "used_trial_refs": ["CTC-11111111", "CTC-99999999"],
+            "follow_up_questions": [],
+            "conversation_title": "Breast cancer trials",
+        },
+    )
+    alice = Viewer(user_id="alice")
+    with (
+        get_input_triage_agent().override(model=_allow_triage()),
+        get_clinical_trials_agent().override(model=model),
+    ):
+        for text in ("breast cancer", "near Toronto"):
+            async for _ in chat.stream_chat("s1", text, alice):
+                pass
+
+    record = await durable.read_record("alice:s1")
+    assert record is not None and record.scope == "alice"
+    stored = [entry.message for entry in await durable.read_history(record.head_id)]
+    replies = (await conversation.load("s1", alice)).replies
+    raw_outputs = [
+        agent_reply(message) for message in stored if isinstance(message, ModelResponse)
+    ]
+    assert len(replies) == 2
+    assert any(o and "CTC-99999999" in o.message for o in raw_outputs)
+    assert all("CTC-99999999" not in reply.message for reply in replies)
+    assert all(reply.used_trial_refs == [] for reply in replies)
+    assert record.title == "Breast cancer trials"
+    assert turn_count(stored) == 2
+
+
+async def test_a_trial_from_compacted_turns_can_still_be_cited() -> None:
+    conversation = ConversationService(
+        ConversationRepository(InMemoryKeyValueStore(), ttl_seconds=3600)
+    )
+
+    def seen_turn(n: int) -> list[ModelMessage]:
+        return [
+            ModelRequest(parts=[UserPromptPart(content=f"q{n}")]),
+            ModelRequest(
+                parts=[
+                    ToolReturnPart(
+                        tool_name="semantic_search",
+                        content="CTC-11111111 breast cancer trial",
+                        tool_call_id=f"c{n}",
+                    )
+                ]
+            ),
+            ModelResponse(
+                parts=[TextPart(content=f"reply {n}")],
+                usage=RequestUsage(input_tokens=60_000),
+            ),
+        ]
+
+    await conversation.save_turn(
+        await conversation.load("s1"),
+        [*seen_turn(1), *seen_turn(2)],
+        RunUsage(),
+        ConversationMemory(),
+        ConversationReply(message="reply 2"),
+    )
+    compactor = Agent(
+        FunctionModel(
+            lambda _m, _i: ModelResponse(parts=[TextPart("Discussed CTC-11111111.")])
+        ),
+        output_type=str,
+    )
+    chat = ChatService(
+        conversation,
+        trial_search=StubTrialSearch(),
+        compaction=ConversationCompactionService(
+            token_threshold=50_000, keep_turns=1, agent=compactor
+        ),
+    )
+    model = make_test_model(
+        output={
+            "message": "As before, [CTC-11111111] fits.",
+            "used_trial_refs": [],
+            "follow_up_questions": [],
+        }
+    )
+    with (
+        get_input_triage_agent().override(model=_allow_triage()),
+        get_clinical_trials_agent().override(model=model),
+    ):
+        items = [item async for item in chat.stream_chat("s1", "remind me")]
+
+    final = items[-1]
+    assert isinstance(final, ChatResult)
+    assert "CTC-11111111" in final.message
+    assert ((await conversation.load("s1")).memory).compacted_through > 0

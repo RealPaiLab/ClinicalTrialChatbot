@@ -18,8 +18,16 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 from core.config import get_settings  # noqa: E402
+from core.conversation_store import CONVERSATION_TABLE_PREFIX  # noqa: E402
 
 _settings = get_settings()
+
+
+def _include_object(
+    obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
+) -> bool:
+    """Leave the conversation store's tables alone: the harness store owns their DDL."""
+    return not (type_ == "table" and (name or "").startswith(CONVERSATION_TABLE_PREFIX))
 
 
 def run_migrations_offline() -> None:
@@ -34,6 +42,7 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
         compare_server_default=True,
+        include_object=_include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -45,6 +54,7 @@ def do_run_migrations(connection) -> None:  # type: ignore[no-untyped-def]
         target_metadata=target_metadata,
         compare_type=True,
         compare_server_default=True,
+        include_object=_include_object,
     )
     with context.begin_transaction():
         context.run_migrations()

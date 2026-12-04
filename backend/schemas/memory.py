@@ -20,6 +20,12 @@ class ConversationMemory(BaseModel):
     notes: list[MemoryNote] = Field(default_factory=list)
     # Set once from the agent's first title, then served as-is until the session resets.
     title: str | None = None
+    # Stands in for the first `compacted_through` stored messages when the agent runs.
+    summary: str | None = None
+    compacted_through: int = 0
+    # Refs and NCT numbers tools surfaced in compacted turns, for the citation guard.
+    compacted_refs: list[str] = Field(default_factory=list)
+    compacted_ncts: list[str] = Field(default_factory=list)
 
     def record(self, turn: int, text: str) -> None:
         """Append one note, ignoring blanks and notes already stored verbatim."""

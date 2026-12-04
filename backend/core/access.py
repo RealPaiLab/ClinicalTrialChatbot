@@ -10,6 +10,8 @@ ACCESS_KEY = "x-access"
 class Access(StrEnum):
     PUBLIC = "public"
     AUTH_SESSION = "auth-session"
+    # Requires an account (not anonymous) and serves only that caller's own data.
+    SIGNED_IN = "signed-in"
     SHARED_SECRET = "shared-secret"
     DEV_ONLY = "dev-only"
 

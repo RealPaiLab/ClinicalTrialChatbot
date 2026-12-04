@@ -7,6 +7,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
+from uuid import uuid4
 
 import httpx2
 import pytest
@@ -14,6 +15,9 @@ from fastapi import HTTPException, Request
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from pydantic_ai.conversation_store import InMemoryConversationStore
+from pydantic_ai.messages import ModelRequest, UserPromptPart
+from pydantic_ai.usage import RunUsage
 
 from core import dependencies
 from core.access import ACCESS_KEY, Access
@@ -21,8 +25,18 @@ from core.config import get_settings
 from core.langfuse import get_langfuse_client, trace_id_from_session
 from main import app
 from repository.auth_session_repository import AuthSessionRepository
+from schemas.conversation import ConversationReply
+from schemas.memory import ConversationMemory
 from schemas.viewer import Viewer
-from tests.factories import StubAuthSessions, StubChatService, StubTurnstile
+from services.conversation_history_service import ConversationHistoryService
+from services.conversation_service import ConversationService
+from tests.factories import (
+    StubAuthSessions,
+    StubChatService,
+    StubTrialSearch,
+    StubTurnstile,
+    make_conversation_service,
+)
 
 ALICE = "user-alice"
 BOB = "user-bob"
@@ -76,6 +90,19 @@ def test_session_routes_resolve_the_caller() -> None:
     assert unchecked == []
 
 
+def test_signed_in_routes_turn_anonymous_callers_away() -> None:
+    unchecked = [
+        route.path
+        for route in _api_routes()
+        if _policy(route) is Access.SIGNED_IN
+        and not any(
+            dep.call is dependencies.get_signed_in_viewer
+            for dep in route.dependant.dependencies
+        )
+    ]
+    assert unchecked == []
+
+
 def test_dev_only_routes_are_not_mounted_in_production() -> None:
     script = (
         "import json, main; from fastapi.routing import APIRoute;"
@@ -107,7 +134,21 @@ def langfuse() -> MagicMock:
 
 
 @pytest.fixture
-def client(chat_service: StubChatService, langfuse: MagicMock) -> Iterator[TestClient]:
+def durable() -> InMemoryConversationStore:
+    return InMemoryConversationStore()
+
+
+@pytest.fixture
+def conversations(durable: InMemoryConversationStore) -> ConversationService:
+    return make_conversation_service(durable)
+
+
+@pytest.fixture
+def client(
+    chat_service: StubChatService,
+    langfuse: MagicMock,
+    conversations: ConversationService,
+) -> Iterator[TestClient]:
     sessions = StubAuthSessions(
         {
             ALICE: Viewer(user_id=ALICE),
@@ -120,6 +161,9 @@ def client(chat_service: StubChatService, langfuse: MagicMock) -> Iterator[TestC
             dependencies.get_auth_session_repository: lambda: sessions,
             dependencies.get_chat_service: lambda: chat_service,
             dependencies.get_turnstile_service: lambda: StubTurnstile(),
+            dependencies.get_conversation_history_service: lambda: (
+                ConversationHistoryService(conversations, StubTrialSearch())
+            ),
             get_langfuse_client: lambda: langfuse,
         }
     )
@@ -173,6 +217,54 @@ def test_one_session_id_never_reaches_another_users_conversation(
     assert chat_service.sessions == expected
     scored = [call.kwargs["trace_id"] for call in langfuse.create_score.call_args_list]
     assert scored == [trace_id_from_session(scope) for scope in expected]
+
+
+async def _alice_conversation(conversations: ConversationService) -> str:
+    session_id = str(uuid4())
+    await conversations.save_turn(
+        await conversations.load(session_id, Viewer(user_id=ALICE)),
+        [ModelRequest(parts=[UserPromptPart(content="hello")])],
+        RunUsage(),
+        ConversationMemory(title="Alice's chat"),
+        ConversationReply(message="hi"),
+    )
+    return session_id
+
+
+@pytest.mark.parametrize("token", [None, GUEST, BOB, ALICE])
+async def test_stored_conversations_are_served_only_to_their_owner(
+    client: TestClient,
+    conversations: ConversationService,
+    durable: InMemoryConversationStore,
+    token: str | None,
+) -> None:
+    conversation_id = await _alice_conversation(conversations)
+    path = f"/conversations/{conversation_id}"
+
+    listed = client.get("/conversations", headers=_cookie(token))
+    opened = client.get(path, headers=_cookie(token))
+    deleted = client.delete(path, headers=_cookie(token))
+
+    if token in (None, GUEST):
+        assert {listed.status_code, opened.status_code, deleted.status_code} == {401}
+    elif token == BOB:
+        assert listed.json() == []
+        assert (opened.status_code, deleted.status_code) == (404, 404)
+    else:
+        assert [item["title"] for item in listed.json()] == ["Alice's chat"]
+        assert opened.json()["turns"] == [
+            {
+                "user_message": "hello",
+                "reply": {
+                    "message": "hi",
+                    "used_trial_refs": [],
+                    "follow_up_questions": [],
+                },
+            }
+        ]
+        assert deleted.status_code == 204
+    stored = await durable.read_record(f"{ALICE}:{conversation_id}")
+    assert (stored is not None) == (token != ALICE)
 
 
 @pytest.mark.parametrize("token", [None, ALICE, GUEST])

@@ -6,10 +6,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from agents.clinical_trials.prompts import ensure_clinical_trials_prompt_seeded
+from agents.conversation_compaction.prompts import ensure_compaction_prompt_seeded
 from agents.input_triage.prompts import ensure_triage_prompt_seeded
 from agents.translation.prompts import ensure_translation_prompt_seeded
 from core.access import Access, access
 from core.config import get_settings
+from core.conversation_store import (
+    aclose_conversation_pool,
+    open_conversation_pool,
+)
 from core.database import engine, read_engine
 from core.dependencies import (
     aclose_auth_session_repository,
@@ -22,7 +27,16 @@ from core.http_retry import aclose_retrying_client
 from core.langfuse import setup_langfuse
 from core.middleware import ClientIPMiddleware
 from core.redis import aclose_redis_client
-from routes import chat, debug, evals, feedback, meta, translation, trials
+from routes import (
+    chat,
+    conversations,
+    debug,
+    evals,
+    feedback,
+    meta,
+    translation,
+    trials,
+)
 
 
 @asynccontextmanager
@@ -36,13 +50,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     ensure_clinical_trials_prompt_seeded()
     ensure_triage_prompt_seeded()
     ensure_translation_prompt_seeded()
+    ensure_compaction_prompt_seeded()
     if get_settings().embedding_warmup:
         await get_embedder().embed_query("warmup")
+    await open_conversation_pool()
     yield
     # Shutdown: close the shared HTTP client and dispose both connection pools
     await aclose_retrying_client()
     await aclose_translation_provider()
     await aclose_redis_client()
+    await aclose_conversation_pool()
     await aclose_auth_session_repository()
     await engine.dispose()
     await read_engine.dispose()
@@ -69,6 +86,7 @@ app.add_middleware(ClientIPMiddleware)
 register_exception_handlers(app)
 
 app.include_router(chat.router)
+app.include_router(conversations.router)
 app.include_router(trials.router)
 app.include_router(translation.router)
 app.include_router(feedback.router)

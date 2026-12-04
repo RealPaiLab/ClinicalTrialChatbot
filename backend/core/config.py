@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     llm_model: str = "qwen3"
     triage_llm_model: str | None = None
     triage_history_turns: int = 3
+    # Falls back to llm_model when unset, like triage_llm_model.
+    compaction_llm_model: str | None = None
+    # Older turns are compacted once a prompt reaches this many input tokens.
+    compaction_token_threshold: int = 50_000
+    compaction_keep_turns: int = 6
     ollama_base_url: str = "http://localhost:11434/v1"
     openai_api_key: str | None = None
     mapbox_token: str | None = None
@@ -54,6 +59,7 @@ class Settings(BaseSettings):
     langfuse_clinical_trials_prompt_name: str = "clinical-trial-chatbot-system"
     langfuse_triage_prompt_name: str = "clinical-trial-chatbot-triage"
     langfuse_translation_prompt_name: str = "clinical-trial-chatbot-translation"
+    langfuse_compaction_prompt_name: str = "clinical-trial-chatbot-compaction"
     langfuse_prompt_label: str | None = None
     langfuse_seed_prompt: bool = True
     langfuse_capture_content: bool | None = None

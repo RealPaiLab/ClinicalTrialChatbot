@@ -7,6 +7,7 @@ import httpx2
 from fastapi import Depends, HTTPException, Request, status
 
 from core.config import get_settings
+from core.conversation_store import get_durable_conversation_store
 from core.database import ReadOnlySessionFactory, create_isolated_session_factory
 from core.embeddings import get_embedder
 from core.http_retry import get_retrying_client
@@ -21,6 +22,8 @@ from repository.translation.cache import TranslationCache
 from repository.translation.factory import get_translation_provider
 from schemas.viewer import Viewer
 from services.chat_service import ChatService
+from services.conversation_compaction_service import ConversationCompactionService
+from services.conversation_history_service import ConversationHistoryService
 from services.conversation_service import ConversationService
 from services.data_freshness_service import DataFreshnessService
 from services.translation_service import TranslationService
@@ -44,6 +47,17 @@ def get_conversation_repository() -> ConversationRepository:
     return ConversationRepository(
         get_key_value_store(), ttl_seconds=get_settings().conversation_ttl_seconds
     )
+
+
+@lru_cache
+def get_conversation_service() -> ConversationService:
+    return ConversationService(
+        get_conversation_repository(), get_durable_conversation_store()
+    )
+
+
+def get_conversation_history_service() -> ConversationHistoryService:
+    return ConversationHistoryService(get_conversation_service(), get_trial_search())
 
 
 @lru_cache
@@ -80,12 +94,26 @@ async def get_viewer(
     return viewer
 
 
+async def get_signed_in_viewer(
+    viewer: Annotated[Viewer, Depends(get_viewer)],
+) -> Viewer:
+    """The caller, or 401 unless they signed in with an account."""
+    if viewer.is_anonymous:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+    return viewer
+
+
 @lru_cache
 def get_chat_service() -> ChatService:
+    settings = get_settings()
     return ChatService(
-        ConversationService(get_conversation_repository()),
+        get_conversation_service(),
         trial_search=get_trial_search(),
         vocabulary=get_vocabulary_service(),
+        compaction=ConversationCompactionService(
+            token_threshold=settings.compaction_token_threshold,
+            keep_turns=settings.compaction_keep_turns,
+        ),
     )
 
 
