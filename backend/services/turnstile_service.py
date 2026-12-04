@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-import httpx
+import httpx2
 
 from core.turnstile import verify_turnstile_token
 
@@ -17,7 +17,7 @@ class TurnstileService:
         *,
         enabled: bool,
         secret_key: str,
-        client: httpx.AsyncClient,
+        client: httpx2.AsyncClient,
         ttl_seconds: int,
     ) -> None:
         self._enabled = enabled

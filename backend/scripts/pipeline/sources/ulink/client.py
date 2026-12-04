@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-import httpx
+import httpx2
 
 from scripts.pipeline.sources.ulink.parse import last_page
 
@@ -13,7 +13,7 @@ TRIALS_PATH = "/trials"
 
 class UlinkClient:
     def __init__(
-        self, client: httpx.AsyncClient, *, base_url: str, concurrency: int
+        self, client: httpx2.AsyncClient, *, base_url: str, concurrency: int
     ) -> None:
         self._client = client
         self._url = base_url.rstrip("/") + TRIALS_PATH

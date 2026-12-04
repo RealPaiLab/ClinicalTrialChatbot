@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import httpx
+import httpx2
 
 from core.logger import get_logger
 
@@ -11,7 +11,7 @@ SITEVERIFY_TIMEOUT = 5.0
 
 
 async def verify_turnstile_token(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
     *,
     secret_key: str,
     token: str,
@@ -26,7 +26,7 @@ async def verify_turnstile_token(
             SITEVERIFY_URL, data=data, timeout=SITEVERIFY_TIMEOUT
         )
         payload = response.json()
-    except (httpx.HTTPError, ValueError) as exc:
+    except (httpx2.HTTPError, ValueError) as exc:
         logger.warning("Turnstile verification errored: %s", type(exc).__name__)
         return False
     success = bool(payload.get("success", False))

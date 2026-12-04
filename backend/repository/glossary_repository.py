@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-import httpx
+import httpx2
 
 from core.config import get_settings
 from core.logger import get_logger
@@ -47,7 +47,7 @@ class GlossaryRepository:
     def __init__(
         self,
         *,
-        transport: httpx.AsyncBaseTransport | None = None,
+        transport: httpx2.AsyncBaseTransport | None = None,
         timeout: float = 5.0,
     ) -> None:
         settings = get_settings()
@@ -63,25 +63,25 @@ class GlossaryRepository:
         if not term:
             return []
         try:
-            async with httpx.AsyncClient(
+            async with httpx2.AsyncClient(
                 transport=self._transport, timeout=self._timeout
             ) as client:
                 return await self._lookup(client, term, source)
-        except (httpx.HTTPError, ValueError) as exc:
+        except (httpx2.HTTPError, ValueError) as exc:
             logger.warning(
                 "Glossary lookup failed for %r (%s): %s", term, source.value, exc
             )
             return []
 
     async def _lookup(
-        self, client: httpx.AsyncClient, term: str, source: GlossarySource
+        self, client: httpx2.AsyncClient, term: str, source: GlossarySource
     ) -> list[GlossaryDefinition]:
         if source is GlossarySource.DRUGS:
             return await self._lookup_drugs(client, term)
         return await self._lookup_glossary(client, term, source)
 
     async def _lookup_glossary(
-        self, client: httpx.AsyncClient, term: str, source: GlossarySource
+        self, client: httpx2.AsyncClient, term: str, source: GlossarySource
     ) -> list[GlossaryDefinition]:
         url = (
             f"{self._glossary_base}/Terms/search/{_GLOSSARY_PATH[source]}/{quote(term)}"
@@ -91,7 +91,7 @@ class GlossaryRepository:
         return _first_definition(response.json(), source, "termName")
 
     async def _lookup_drugs(
-        self, client: httpx.AsyncClient, term: str
+        self, client: httpx2.AsyncClient, term: str
     ) -> list[GlossaryDefinition]:
         params: dict[str, str | int] = {
             "query": term,

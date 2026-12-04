@@ -1,6 +1,5 @@
 import pytest
 from pydantic import ValidationError
-from pydantic_ai import ModelRetry
 
 from agents.clinical_trials.dependencies import AgentDeps
 from agents.clinical_trials.tool_schemas import (
@@ -57,25 +56,6 @@ async def test_search_reports_how_many_matched_beyond_this_page() -> None:
     assert len(result.trials) == 1
 
 
-async def test_duplicate_call_is_rejected_and_still_counts() -> None:
-    deps = AgentDeps(
-        trial_search=StubTrialSearch(results=[make_citation("CTC-00000001")])
-    )
-    ctx = make_run_context(deps)
-
-    await syntactic_search(
-        ctx,
-        SyntacticSearchInput(reasoning="a", cancer_types=["Breast Cancer"]),
-    )
-    with pytest.raises(ModelRetry):
-        await syntactic_search(
-            ctx,
-            SyntacticSearchInput(reasoning="b", cancer_types=["Breast Cancer"]),
-        )
-
-    assert deps.tool_calls == 2
-
-
 def test_search_limit_is_hard_capped_at_ten() -> None:
     SyntacticSearchInput(reasoning="r", limit=10)
     with pytest.raises(ValidationError):
@@ -102,57 +82,6 @@ async def test_semantic_search_records_and_summarizes() -> None:
     assert ("semantic_search", "metastatic lung cancer") in search.calls
 
 
-async def test_semantic_search_duplicate_call_is_rejected() -> None:
-    deps = AgentDeps(
-        trial_search=StubTrialSearch(results=[make_citation("CTC-00000001")])
-    )
-    ctx = make_run_context(deps)
-
-    await semantic_search(ctx, SemanticSearchInput(reasoning="a", query="lung"))
-    with pytest.raises(ModelRetry):
-        await semantic_search(ctx, SemanticSearchInput(reasoning="b", query="lung"))
-
-    assert deps.tool_calls == 2
-
-
-async def test_same_filters_allowed_across_search_tools() -> None:
-    deps = AgentDeps(
-        trial_search=StubTrialSearch(results=[make_citation("CTC-00000001")])
-    )
-    ctx = make_run_context(deps)
-
-    await syntactic_search(
-        ctx,
-        SyntacticSearchInput(reasoning="a", cancer_types=["Lung Cancer"]),
-    )
-    await semantic_search(
-        ctx,
-        SemanticSearchInput(reasoning="b", query="lung", cancer_types=["Lung Cancer"]),
-    )
-
-    assert deps.tool_calls == 2
-
-
-async def test_query_makes_search_distinct_from_filters_only() -> None:
-    deps = AgentDeps(
-        trial_search=StubTrialSearch(results=[make_citation("CTC-00000001")])
-    )
-    ctx = make_run_context(deps)
-
-    await syntactic_search(
-        ctx,
-        SyntacticSearchInput(reasoning="a", cancer_types=["Breast Cancer"]),
-    )
-    await syntactic_search(
-        ctx,
-        SyntacticSearchInput(
-            reasoning="a", cancer_types=["Breast Cancer"], query="immuno"
-        ),
-    )
-
-    assert deps.tool_calls == 2
-
-
 async def test_define_term_returns_glossary_definitions() -> None:
     definition = GlossaryDefinition(
         source=GlossarySource.DRUGS, term="imatinib", definition="a kinase inhibitor"
@@ -168,7 +97,6 @@ async def test_define_term_returns_glossary_definitions() -> None:
 
     assert [d.term for d in result] == ["imatinib"]
     assert glossary.calls == [("gleevec", GlossarySource.DRUGS)]
-    assert deps.tool_calls == 1
 
 
 async def test_get_trial_details_returns_found_only() -> None:

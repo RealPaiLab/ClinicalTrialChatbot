@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import lru_cache, partial
 from typing import Annotated
 
-import httpx
+import httpx2
 from fastapi import Depends, HTTPException, Request, status
 
 from core.config import get_settings
@@ -50,7 +50,7 @@ def get_conversation_repository() -> ConversationRepository:
 def get_auth_session_repository() -> AuthSessionRepository:
     settings = get_settings()
     return AuthSessionRepository(
-        httpx.AsyncClient(
+        httpx2.AsyncClient(
             base_url=settings.auth_service_url,
             timeout=settings.auth_session_timeout_seconds,
         )

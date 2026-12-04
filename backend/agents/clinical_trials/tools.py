@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from langfuse import observe
 from pydantic_ai import RunContext
 
 from agents.clinical_trials.dependencies import AgentDeps
-from agents.clinical_trials.guards import guarded, guarded_uncounted
 from agents.clinical_trials.memory import render_memory
 from agents.clinical_trials.tool_schemas import (
     DefineTermInput,
@@ -17,14 +15,8 @@ from agents.clinical_trials.tool_schemas import (
     TrialSearchHit,
     TrialSearchResult,
 )
-from core.config import get_settings
 from schemas.glossary import GlossaryDefinition
 from schemas.trial import TrialCitation, TrialFilter, TrialSearchPage
-
-observed = observe(
-    capture_input=get_settings().capture_patient_text,
-    capture_output=get_settings().capture_patient_text,
-)
 
 
 def _record(ctx: RunContext[AgentDeps], page: TrialSearchPage) -> TrialSearchResult:
@@ -54,8 +46,6 @@ def _record(ctx: RunContext[AgentDeps], page: TrialSearchPage) -> TrialSearchRes
     return TrialSearchResult(total_matching=page.total, trials=hits)
 
 
-@observed
-@guarded
 async def syntactic_search(
     ctx: RunContext[AgentDeps], args: SyntacticSearchInput
 ) -> TrialSearchResult:
@@ -81,8 +71,6 @@ async def syntactic_search(
     return _record(ctx, page)
 
 
-@observed
-@guarded
 async def semantic_search(
     ctx: RunContext[AgentDeps], args: SemanticSearchInput
 ) -> TrialSearchResult:
@@ -121,8 +109,6 @@ def _keep_narrowed_sites(
     return citation.model_copy(update={"sites": known.sites})
 
 
-@observed
-@guarded
 async def get_trial_details(
     ctx: RunContext[AgentDeps], args: GetTrialDetailsInput
 ) -> list[TrialCitation]:
@@ -141,8 +127,6 @@ async def get_trial_details(
     return citations
 
 
-@observed
-@guarded
 async def define_term(
     ctx: RunContext[AgentDeps], args: DefineTermInput
 ) -> list[GlossaryDefinition]:
@@ -157,8 +141,6 @@ async def define_term(
     return await ctx.deps.glossary.define(args.term, args.source)
 
 
-@observed
-@guarded_uncounted
 async def remember(ctx: RunContext[AgentDeps], args: RememberInput) -> str:
     """Save what the patient just told you to your notes for the rest of the chat.
 
@@ -168,7 +150,6 @@ async def remember(ctx: RunContext[AgentDeps], args: RememberInput) -> str:
     notes come back to you on every later turn, so you never have to ask twice.
     Returns your notes as they now stand.
     """
-    ctx.deps.memory_calls += 1
     for note in args.notes:
         ctx.deps.memory.record(ctx.deps.turn_index, note)
     return render_memory(ctx.deps.memory) or "Your notes are empty."

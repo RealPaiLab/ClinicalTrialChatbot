@@ -1,4 +1,4 @@
-import httpx
+import httpx2
 
 from core.http_retry import (
     _should_retry,
@@ -7,10 +7,10 @@ from core.http_retry import (
 )
 
 
-def _status_error(status_code: int) -> httpx.HTTPStatusError:
-    request = httpx.Request("POST", "http://test/v1/chat")
-    response = httpx.Response(status_code, request=request)
-    return httpx.HTTPStatusError("err", request=request, response=response)
+def _status_error(status_code: int) -> httpx2.HTTPStatusError:
+    request = httpx2.Request("POST", "http://test/v1/chat")
+    response = httpx2.Response(status_code, request=request)
+    return httpx2.HTTPStatusError("err", request=request, response=response)
 
 
 def test_retries_transient_statuses() -> None:
@@ -27,9 +27,9 @@ def test_does_not_retry_non_idempotent_or_client_errors() -> None:
 
 
 def test_retries_transient_network_errors() -> None:
-    request = httpx.Request("POST", "http://test/v1/chat")
-    assert _should_retry(httpx.ConnectError("refused", request=request))
-    assert _should_retry(httpx.ReadTimeout("slow", request=request))
+    request = httpx2.Request("POST", "http://test/v1/chat")
+    assert _should_retry(httpx2.ConnectError("refused", request=request))
+    assert _should_retry(httpx2.ReadTimeout("slow", request=request))
 
 
 def test_does_not_retry_unrelated_exceptions() -> None:
