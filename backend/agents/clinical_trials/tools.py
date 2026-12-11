@@ -132,7 +132,8 @@ async def get_trial_details(
     you need in one call. Returns only the trials that were found. Keeps
     whatever locations the search was narrowed to; set `all_sites` only when the
     patient asks where else a trial runs. A trial whose sites are in state
-    "removed" is no longer listed by any registry: say so, never propose it.
+    "removed" was removed from the open trials on its source platform (named by
+    `data_sources`): you may cite it, but always say so and never propose it.
     """
     citations = await ctx.deps.trial_search.get_by_refs(args.trial_refs)
     if not args.all_sites:
