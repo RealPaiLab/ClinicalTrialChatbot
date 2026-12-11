@@ -5,7 +5,7 @@ import TrialSummaryPanel from './TrialSummaryPanel';
 import { AGENT_NAME } from '@/constants/chat';
 import { siteKey } from '@/lib/trial';
 import { useAppStore } from '@/store/appStore';
-import { mockTrials } from '@/test/fixtures/trials';
+import { asRemoved, mockTrials } from '@/test/fixtures/trials';
 import { renderWithClient } from '@/test/render';
 import type { Trial } from '@/types/trial';
 
@@ -67,6 +67,14 @@ describe('TrialSummaryPanel', () => {
     );
     expect(useAppStore.getState().contextTrialRefs).toEqual(['CTC-4267848A']);
     expect(screen.getByRole('button', { name: /added to your chat/i })).toBeDisabled();
+  });
+
+  it('offers neither the chat nor a contact for a trial no longer listed', () => {
+    renderSelected(asRemoved(mockTrials[0]));
+
+    expect(screen.getByText('No longer listed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /about this trial/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /contact/i })).not.toBeInTheDocument();
   });
 
   it('toggles the bookmark and reflects the saved state', async () => {

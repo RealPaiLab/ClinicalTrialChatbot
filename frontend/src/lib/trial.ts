@@ -9,7 +9,13 @@ export function normalizeStatus(state: string | null | undefined): TrialStatus |
   const value = state.toLowerCase();
   if (value.includes('not yet') || value.includes('opening')) return 'opening_soon';
   if (value.includes('recruit')) return 'recruiting';
+  if (value === 'removed') return 'removed';
   return null;
+}
+
+/** No registry lists the trial any more; kept only so a bookmark still opens. */
+export function isRemoved(trial: Trial): boolean {
+  return deriveTrialStatus(trial) === 'removed';
 }
 
 export function deriveTrialStatus(trial: Trial): TrialStatus | null {
