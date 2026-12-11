@@ -8,7 +8,7 @@ import httpx
 
 from scripts.pipeline.sources.ulink.parse import last_page
 
-TRIALS_PATH = "/trials"
+TRIALS_PATH = "/canadian-clinical-trial-registry"
 
 
 class UlinkClient:

@@ -17,6 +17,7 @@ from agents.clinical_trials.output import AgentResponse
 from agents.clinical_trials.tool_schemas import ToolInput
 from agents.constants import AGENT_NAME
 from core.config import get_settings
+from schemas.source import SOURCE_NAMES, SourceCode
 from schemas.trial import TrialCitation
 from schemas.trial_ref import TRIAL_REF_PATTERN
 from schemas.vocabulary import VocabField, Vocabulary, current_vocabulary
@@ -212,7 +213,7 @@ def enforce_citations(
     output.used_trial_refs = [
         ref
         for ref in output.used_trial_refs
-        if ref in ctx.deps.fetched_trials and ref in mentioned
+        if ref in mentioned and ref in ctx.deps.fetched_trials
     ]
     unverified = sorted(
         ref
@@ -263,6 +264,12 @@ def _missing_trials_directive(missing: list[str]) -> str:
     return refusal_directive(reason, closing)
 
 
+def _removed_from(citation: TrialCitation) -> str:
+    """A removed trial's ref beside the platforms that used to list it."""
+    names = " and ".join(SOURCE_NAMES[SourceCode(s)] for s in citation.data_sources)
+    return f"{citation.trial_ref} ({names})" if names else citation.trial_ref
+
+
 def _verified_trials_context(citations: list[TrialCitation]) -> str:
     blocks = [
         "The patient named specific trials that DO exist in our database. Their "
@@ -271,6 +278,16 @@ def _verified_trials_context(citations: list[TrialCitation]) -> str:
         "differs, correct it, and never repeat their version. You already have "
         "this data, so you need not call get_trial_details again for these trials.",
     ]
+    removed = [c for c in citations if c.is_removed]
+    if removed:
+        blocks.append(
+            "Removed from the open trials on their source platform: "
+            f"{', '.join(_removed_from(c) for c in removed)}. You may cite them, but "
+            "you MUST tell the patient, in plain words and naming the platform, that "
+            "the trial was removed from it. Never present them as an option or as "
+            "recruiting, do not offer their contacts, and offer to search for trials "
+            "that are open."
+        )
     blocks.extend(
         f"[{c.trial_ref}]\n{c.model_dump_json(exclude_none=True)}" for c in citations
     )

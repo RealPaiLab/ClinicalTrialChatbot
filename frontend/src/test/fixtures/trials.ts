@@ -1,6 +1,12 @@
 import { StreamEventType } from '@/constants/chat';
 import type { Trial } from '@/types/trial';
 
+/** The trial once its registry has dropped it. */
+export const asRemoved = (trial: Trial): Trial => ({
+  ...trial,
+  sites: trial.sites.map((site) => ({ ...site, state: 'removed' })),
+});
+
 export const mockTrials: Trial[] = [
   {
     trialRef: 'CTC-4267848A',

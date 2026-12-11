@@ -6,6 +6,9 @@ from pydantic import BaseModel, Field
 
 from schemas.source import SourceCode
 
+# The state every site of a trial takes once no registry lists it any more.
+REMOVED_STATE = "removed"
+
 
 class TrialSiteInfo(BaseModel):
     """A trial site (joined to its Location)."""
@@ -45,6 +48,10 @@ class TrialCitation(BaseModel):
     # The distinct sources over every site the trial has, before any narrowing.
     data_sources: list[str] = Field(default_factory=list)
     sites: list[TrialSiteInfo] = Field(default_factory=list)
+
+    @property
+    def is_removed(self) -> bool:
+        return any(site.state == REMOVED_STATE for site in self.sites)
 
 
 class TrialSearchPage(BaseModel):

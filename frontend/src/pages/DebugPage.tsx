@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/select';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { TRIAL_STATUS, TRIAL_STATUSES } from '@/constants/trialStatus';
+import { LISTED_STATUSES, TRIAL_STATUS } from '@/constants/trialStatus';
 import { TRIAL_SOURCE_CODES, TRIAL_SOURCES } from '@/constants/trialSources';
 import { debugTrialsQuery, type DebugSearchParams } from '@/services/debug';
 import TrialTable from '@/components/debug/TrialTable/TrialTable';
@@ -138,7 +138,7 @@ function DebugPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ANY_STATUS}>Any status</SelectItem>
-                {TRIAL_STATUSES.map((option) => (
+                {LISTED_STATUSES.map((option) => (
                   <SelectItem key={option} value={option}>
                     {t(TRIAL_STATUS[option].labelKey)}
                   </SelectItem>

@@ -14,6 +14,7 @@ export const PDF_COLOR = {
 export const STATUS_COLOR = {
   recruiting: '#3c8c2a',
   opening_soon: '#f2c230',
+  removed: '#8a8a86',
 } as const satisfies Record<TrialStatus, string>;
 
 export const styles = StyleSheet.create({

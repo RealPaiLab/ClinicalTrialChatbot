@@ -96,6 +96,7 @@ const zhCn = {
   status: {
     recruiting: '正在招募',
     openingSoon: '即将开放',
+    removed: '已不再列出',
   },
   summary: {
     emptyTitle: '未选择试验',

@@ -24,6 +24,7 @@ def test_the_result_reports_what_the_next_stages_still_owe() -> None:
         embeddings_carried=1200,
         coordinates_carried=146,
         carried=CarryResult(locations=0, trials=0, trial_sites=0),
+        removed=CarryResult(locations=0, trials=0, trial_sites=0),
     )
 
     assert result.to_embed == 18

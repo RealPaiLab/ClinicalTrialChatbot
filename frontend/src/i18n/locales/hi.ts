@@ -101,6 +101,7 @@ const hi = {
   status: {
     recruiting: 'भर्ती जारी है',
     openingSoon: 'जल्द शुरू होगा',
+    removed: 'अब सूची में नहीं है',
   },
   summary: {
     emptyTitle: 'कोई परीक्षण चुना नहीं गया',

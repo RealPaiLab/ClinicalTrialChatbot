@@ -107,6 +107,7 @@ const de = {
   status: {
     recruiting: 'Rekrutierung läuft',
     openingSoon: 'Öffnet bald',
+    removed: 'Nicht mehr gelistet',
   },
   summary: {
     emptyTitle: 'Keine Studie ausgewählt',

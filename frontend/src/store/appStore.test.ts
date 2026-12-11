@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useAppStore } from './appStore';
-import { mockTrials } from '@/test/fixtures/trials';
+import { asRemoved, mockTrials } from '@/test/fixtures/trials';
 
 const [first, second, third] = mockTrials;
 const store = () => useAppStore.getState();
@@ -56,6 +56,16 @@ describe('appStore workspace', () => {
     expect(store().pinnedTrialRefs).toEqual([second.trialRef]);
     expect(store().contextTrialRefs).toEqual([second.trialRef, first.trialRef]);
     expect(store().selectedTrialRef).toBe(first.trialRef);
+  });
+
+  it('opens a removed bookmark without handing it to the chat', () => {
+    store().reset();
+    store().openTrial(asRemoved(first));
+
+    expect(refs()).toEqual([first.trialRef]);
+    expect(store().selectedTrialRef).toBe(first.trialRef);
+    expect(store().contextTrialRefs).toEqual([]);
+    store().reset();
   });
 
   it('takes a pinned trial off the map with its context chip, and leaves a chat trial', () => {

@@ -8,6 +8,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 
 from models.trial import Trial
 from models.trial_site import TrialSite
+from repository.listing import site_is_listed, trial_is_listed
 from schemas.vocabulary import VocabField, Vocabulary
 
 VOCAB_COLUMNS: dict[VocabField, InstrumentedAttribute[list[str]]] = {
@@ -18,8 +19,9 @@ VOCAB_COLUMNS: dict[VocabField, InstrumentedAttribute[list[str]]] = {
 
 
 def _distinct_values(column: InstrumentedAttribute[list[str]]) -> Select[tuple[str]]:
-    """Distinct non-blank values of an array column, sorted."""
-    unnested = select(func.unnest(column).label("value")).subquery()
+    """Distinct non-blank values of an array column over the listed rows, sorted."""
+    listed = site_is_listed() if column.class_ is TrialSite else trial_is_listed()
+    unnested = select(func.unnest(column).label("value")).where(listed).subquery()
     value = unnested.c.value
     return (
         select(value).distinct().where(value.is_not(None), value != "").order_by(value)
@@ -41,7 +43,7 @@ def _values_by_source(
         .join(Trial, Trial.id == TrialSite.trial_id)
         .join(sources, true())
         .join(values, true())
-        .where(values.c.value.is_not(None), values.c.value != "")
+        .where(site_is_listed(), values.c.value.is_not(None), values.c.value != "")
         .order_by(sources.c.value, values.c.value)
     )
 

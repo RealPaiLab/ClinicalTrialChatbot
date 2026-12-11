@@ -41,6 +41,31 @@ async def test_prefetch_injects_verified_data_for_existing_trial() -> None:
     assert "Pancreatic study" in context
 
 
+async def test_a_removed_trial_is_cited_and_named_as_removed() -> None:
+    """A patient may ask about a bookmark whose trial the registry has dropped."""
+    removed = make_citation("CTC-22222222", state="removed")
+    removed.data_sources = ["ctc", "ulc"]
+    trials = {"CTC-11111111": make_citation("CTC-11111111"), "CTC-22222222": removed}
+    deps = AgentDeps(trial_search=StubTrialSearch(by_ref=trials))
+    agent = get_clinical_trials_agent()
+    model = make_test_model(
+        call_tools=[],
+        output={
+            "message": "[CTC-22222222] was removed; [CTC-11111111] is open.",
+            "used_trial_refs": ["CTC-11111111", "CTC-22222222"],
+            "follow_up_questions": [],
+        },
+    )
+    await prefetch_referenced_trials(deps, "compare CTC-11111111 and CTC-22222222")
+    with agent.override(model=model):
+        result = await agent.run("compare them", deps=deps)
+
+    assert deps.refusal_directive is None
+    context = deps.verified_context or ""
+    assert "platform: CTC-22222222 (Cancer Trials Canada and U-Link)." in context
+    assert result.output.used_trial_refs == ["CTC-11111111", "CTC-22222222"]
+
+
 async def test_prefetch_keeps_every_site_when_no_place_is_named() -> None:
     citation = make_citation("CTC-PANC0001", nct="NCT06115499", city="Thunder Bay")
     citation.sites = [
