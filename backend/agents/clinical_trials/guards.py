@@ -197,6 +197,11 @@ def _verified_ncts(ctx: RunContext[AgentDeps]) -> set[str]:
     return fetched | ctx.deps.known_ncts
 
 
+def _may_be_proposed(trial: TrialCitation | None) -> bool:
+    """Fetched this turn, and still listed by a registry."""
+    return trial is not None and not trial.is_removed
+
+
 def enforce_citations(
     ctx: RunContext[AgentDeps], output: AgentResponse
 ) -> AgentResponse:
@@ -212,7 +217,7 @@ def enforce_citations(
     output.used_trial_refs = [
         ref
         for ref in output.used_trial_refs
-        if ref in ctx.deps.fetched_trials and ref in mentioned
+        if ref in mentioned and _may_be_proposed(ctx.deps.fetched_trials.get(ref))
     ]
     unverified = sorted(
         ref
@@ -271,6 +276,13 @@ def _verified_trials_context(citations: list[TrialCitation]) -> str:
         "differs, correct it, and never repeat their version. You already have "
         "this data, so you need not call get_trial_details again for these trials.",
     ]
+    removed = [c.trial_ref for c in citations if c.is_removed]
+    if removed:
+        blocks.append(
+            f"No longer listed by any registry: {', '.join(removed)}. Tell the patient "
+            "so in plain words, never present them as an option or as recruiting, do "
+            "not offer their contacts, and offer to search for trials that are open."
+        )
     blocks.extend(
         f"[{c.trial_ref}]\n{c.model_dump_json(exclude_none=True)}" for c in citations
     )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from pydantic import JsonValue
 
@@ -27,3 +27,10 @@ class TrialSource(Protocol):
     name: str
 
     async def load(self) -> SourceRecords: ...
+
+
+@runtime_checkable
+class DetailSource(Protocol):
+    """A source whose per-trial pages carry contacts its listing leaves out."""
+
+    async def details(self, keys: Sequence[str]) -> dict[str, CanonicalTrial]: ...

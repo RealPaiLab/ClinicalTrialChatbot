@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.pipeline.config import STAGE_ORDER, PipelineConfig
+from scripts.pipeline.config import OPTIONAL_STAGES, STAGE_ORDER, PipelineConfig
 from scripts.pipeline.orchestrator import STAGES, resolve
 
 PIPELINES = Path(__file__).resolve().parents[1] / "scripts" / "pipelines.yaml"
@@ -46,7 +46,7 @@ def test_each_source_kind_states_only_its_own_settings() -> None:
 
 def test_the_declared_stage_order_matches_the_runnable_stages() -> None:
     """The order is stated in config, in the orchestrator and in the YAML."""
-    assert tuple(STAGES) == STAGE_ORDER
+    assert tuple(STAGES) == STAGE_ORDER + OPTIONAL_STAGES
     assert tuple(PipelineConfig.model_validate(MINIMAL).stages) == STAGE_ORDER
 
 
@@ -67,6 +67,14 @@ def test_stages_run_in_pipeline_order_however_they_are_requested() -> None:
 
     assert resolve(config, ["publish", "ingest"]) == ["ingest", "publish"]
     assert resolve(config, None) == config.stages
+
+
+def test_contacts_are_fetched_only_when_asked_for() -> None:
+    document = yaml.safe_load(PIPELINES.read_text(encoding="utf-8"))
+    config = PipelineConfig.model_validate(document["ctc"])
+
+    assert "contacts" not in resolve(config, None)
+    assert resolve(config, ["contacts"]) == ["contacts"]
 
 
 def test_an_unknown_stage_names_the_ones_that_exist() -> None:

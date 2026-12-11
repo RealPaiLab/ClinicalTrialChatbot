@@ -22,6 +22,7 @@ ctc:
     provider: null      # null uses EMBEDDING_PROVIDER
     batch_size: null    # null uses EMBEDDING_BATCH_SIZE
     limit: null
+    batch_above: 1000   # more pending trials than this use the OpenAI Batch API
     batch_id: null      # resume an OpenAI batch that was already submitted
     force: false
 
@@ -37,6 +38,8 @@ ctc:
     keep_generations: 3
     lock_timeout: 5s
 
+  # Append `contacts` to also fetch coordinators after each publish (about 40 minutes
+  # at CTC's rate limit). Left out while CTC does not allow us to display them.
   stages: [ingest, diff, build, geocode, embed, validate, publish]
 
 # The C17 pediatric registry. Server-rendered pages, so the source is a scraper.

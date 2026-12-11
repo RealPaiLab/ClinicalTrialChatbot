@@ -57,11 +57,28 @@ def test_bare_province_is_one_group() -> None:
     assert "province" in str(conditions[0].compile()).lower()
 
 
-async def test_syntactic_search_without_filters_or_query_has_no_where() -> None:
+_LISTED_ONLY = (
+    "not (exists (select * from trial_sites "
+    "where trial_sites.trial_id = trials.id and trial_sites.state = "
+)
+
+
+async def test_every_search_leaves_out_removed_trials() -> None:
     factory = FakeSessionFactory([make_orm_trial("NCT-1")])
     repo = TrialRepository(factory.session)
+
     await repo.syntactic_search(TrialFilter())
-    assert "where" not in _sql(factory.last_statement)
+    assert _LISTED_ONLY in " ".join(_sql(factory.last_statement).split())
+    await repo.semantic_search(TrialFilter(), query_embedding=[0.1] * 1024)
+    assert _LISTED_ONLY in " ".join(_sql(factory.last_statement).split())
+    await repo.count_matches(TrialFilter())
+    assert _LISTED_ONLY in " ".join(_sql(factory.last_statement).split())
+
+
+async def test_a_removed_trial_still_opens_by_ref() -> None:
+    factory = FakeSessionFactory([make_orm_trial("CTC-00000001")])
+    await TrialRepository(factory.session).get_by_refs(["CTC-00000001"])
+    assert "exists" not in _sql(factory.last_statement)
 
 
 async def test_syntactic_search_query_matches_text_columns_within_filters() -> None:
@@ -97,7 +114,7 @@ async def test_trial_level_filters_reach_the_where_clause() -> None:
     sql = _sql(factory.last_statement)
     assert "treatment_type_names" in sql
     assert "disease_stages" in sql
-    assert "exists" not in sql
+    assert sql.count("exists") == 1
 
 
 async def test_trial_level_filters_combine_with_the_same_site_exists() -> None:
@@ -107,5 +124,5 @@ async def test_trial_level_filters_combine_with_the_same_site_exists() -> None:
         TrialFilter(cancer_types=["lung"], disease_stages=["Metastatic"])
     )
     sql = _sql(factory.last_statement)
-    assert "exists" in sql
+    assert sql.count("exists") == 2
     assert "disease_stages" in sql

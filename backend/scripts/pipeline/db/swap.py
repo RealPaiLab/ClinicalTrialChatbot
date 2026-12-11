@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from core.database import engine
 from models.ingestion_run import PUBLISHED, ROLLED_BACK, IngestionRun
 from models.trial import Trial
+from repository.listing import trial_is_listed
 from scripts.pipeline.db.shadow import LIVE_SCHEMA
 from scripts.pipeline.db.tables import PIPELINE_TABLE_NAMES
 
@@ -55,7 +56,9 @@ async def _record_run(
     """Log the publish in the transaction that performs it, so the two land
     together. Re-running publish to fix a lost record would swap a second time."""
     scoped = await connection.execution_options(schema_translate_map={None: live})
-    count = await scoped.execute(select(func.count()).select_from(Trial))
+    count = await scoped.execute(
+        select(func.count()).select_from(Trial).where(trial_is_listed())
+    )
     recorded = await scoped.execute(
         insert(IngestionRun)
         .values(

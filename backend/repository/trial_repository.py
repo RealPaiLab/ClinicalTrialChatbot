@@ -15,6 +15,7 @@ from core.embeddings.columns import EMBEDDING_COLUMNS
 from models.location import Location
 from models.trial import Trial
 from models.trial_site import TrialSite
+from repository.listing import trial_is_listed
 from schemas.provinces import split_locations
 from schemas.trial import TrialFilter
 
@@ -111,8 +112,8 @@ def _province_restriction(province: str) -> ColumnElement[bool]:
 def _filter_conditions(
     flt: TrialFilter, restrict_province: str | None = None
 ) -> list[ColumnElement[bool]]:
-    """One same-site EXISTS (cancer/location/status/source/province) + trial arrays."""
-    conditions: list[ColumnElement[bool]] = []
+    """Still listed, plus one same-site EXISTS and the trial-level arrays."""
+    conditions: list[ColumnElement[bool]] = [trial_is_listed()]
     site_match = _site_match_exists(flt, restrict_province)
     if site_match is not None:
         conditions.append(site_match)

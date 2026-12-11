@@ -18,6 +18,9 @@ STAGE_ORDER: tuple[str, ...] = (
     "publish",
 )
 
+# Runs after a publish, only when a config or `--stage` names it.
+OPTIONAL_STAGES: tuple[str, ...] = ("contacts",)
+
 
 class Strict(BaseModel):
     """A typo in the YAML should fail the run, not be silently ignored."""
@@ -67,6 +70,8 @@ class EmbedConfig(Strict):
     provider: EmbeddingProvider | None = None
     batch_size: int | None = None
     limit: int | None = None
+    # More pending trials than this go through the OpenAI Batch API.
+    batch_above: int = 1000
     batch_id: str | None = None
     force: bool = False
 
