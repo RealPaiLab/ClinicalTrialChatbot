@@ -68,6 +68,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 _docs_enabled = not get_settings().is_production
 app = FastAPI(
     lifespan=lifespan,
+    # Request spans would join Langfuse's provider and let client headers steer traces.
+    telemetry={"tracing": False},
     docs_url="/docs" if _docs_enabled else None,
     redoc_url="/redoc" if _docs_enabled else None,
     openapi_url="/openapi.json" if _docs_enabled else None,

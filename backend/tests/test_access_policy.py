@@ -13,7 +13,7 @@ import httpx2
 import pytest
 from fastapi import HTTPException, Request
 from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.testclient import TestClient
 from pydantic_ai.conversation_store import InMemoryConversationStore
 from pydantic_ai.messages import ModelRequest, UserPromptPart
@@ -44,11 +44,15 @@ GUEST = "anon-guest"
 SHARED_SESSION = "same-session-id"
 
 
-def _api_routes() -> list[APIRoute]:
-    return [route for route in app.routes if isinstance(route, APIRoute)]
+def _api_routes() -> list[RouteContext]:
+    return [
+        context
+        for context in iter_route_contexts(app.routes)
+        if isinstance(context.route, APIRoute)
+    ]
 
 
-def _policy(route: APIRoute) -> Access:
+def _policy(route: RouteContext) -> Access:
     return Access((route.openapi_extra or {})[ACCESS_KEY])
 
 
@@ -60,6 +64,7 @@ def _depends_on_viewer(dependant: Dependant) -> bool:
 
 
 def test_every_route_declares_an_access_policy() -> None:
+    assert "/chat/stream" in [route.path for route in _api_routes()]
     missing = [
         f"{sorted(route.methods or ())} {route.path}"
         for route in _api_routes()
@@ -105,9 +110,10 @@ def test_signed_in_routes_turn_anonymous_callers_away() -> None:
 
 def test_dev_only_routes_are_not_mounted_in_production() -> None:
     script = (
-        "import json, main; from fastapi.routing import APIRoute;"
+        "import json, main; from fastapi.routing import APIRoute, iter_route_contexts;"
         "print(json.dumps([[r.path, (r.openapi_extra or {}).get('x-access')]"
-        " for r in main.app.routes if isinstance(r, APIRoute)]))"
+        " for r in iter_route_contexts(main.app.routes)"
+        " if isinstance(r.route, APIRoute)]))"
     )
     result = subprocess.run(
         [sys.executable, "-c", script],
@@ -118,7 +124,7 @@ def test_dev_only_routes_are_not_mounted_in_production() -> None:
         check=True,
     )
     routes = json.loads(result.stdout.strip().splitlines()[-1])
-    assert routes
+    assert "/chat/stream" in [path for path, _ in routes]
     assert [path for path, policy in routes if policy == Access.DEV_ONLY] == []
     assert "/docs" not in [path for path, _ in routes]
 
