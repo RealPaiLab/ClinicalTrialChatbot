@@ -12,15 +12,15 @@ backend_version: staging
 frontend_version: staging
 
 ## Ingestion pipelines, one timer each
-# Ships disabled everywhere. Flip to true to start the daily validation runs.
+# Daily validation runs: ctc at 08:00 EST, ulc at 11:00 EST.
 # Hours apart: both share the database and each publish takes a schema lock.
 ingestion_pipelines:
   ctc:
-    enabled: false
-    on_calendar: "*-*-* 03:00:00 UTC"
+    enabled: true
+    on_calendar: "*-*-* 13:00:00 UTC"
   ulc:
-    enabled: false
-    on_calendar: "*-*-* 06:00:00 UTC"
+    enabled: true
+    on_calendar: "*-*-* 16:00:00 UTC"
 
 cors_allow_origins:
   - "https://{{ public_domain }}"

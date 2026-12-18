@@ -1,4 +1,13 @@
 ---
+# Traverse-only: deploy must reach app_dir even when the langfuse role created the parent.
+- name: Let the deploy user traverse the project directory
+  ansible.builtin.file:
+    path: "{{ app_dir | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0711"
+
 - name: Create the app directory
   ansible.builtin.file:
     path: "{{ app_dir }}"
