@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/RealPaiLab/ClinicalTrialChatbot/compare/frontend-v0.12.0...frontend-v0.13.0) (2026-12-20)
+
+
+### Features
+
+* keep removed trials and prepare scheduled data updates ([#171](https://github.com/RealPaiLab/ClinicalTrialChatbot/issues/171)) ([def5a7d](https://github.com/RealPaiLab/ClinicalTrialChatbot/commit/def5a7d81bfab8866315d41010cadaa72a22a07f))
+
+
+### Bug Fixes
+
+* **frontend:** patch vite and busybox vulnerabilities ([#178](https://github.com/RealPaiLab/ClinicalTrialChatbot/issues/178)) ([06f38d6](https://github.com/RealPaiLab/ClinicalTrialChatbot/commit/06f38d6c9fa9d87842f17924a58a951f6d7f6da7))
+* patch vulnerable dependencies and add Dependabot ([#172](https://github.com/RealPaiLab/ClinicalTrialChatbot/issues/172)) ([d82fca1](https://github.com/RealPaiLab/ClinicalTrialChatbot/commit/d82fca17e6dd6a90dbe84ccf1486e626433a9caa))
+
 ## [0.12.0](https://github.com/RealPaiLab/ClinicalTrialChatbot/compare/frontend-v0.11.0...frontend-v0.12.0) (2026-11-18)
 
 
