@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.13.0](https://github.com/RealPaiLab/ClinicalTrialChatbot/compare/backend-v0.12.0...backend-v0.13.0) (2026-12-20)
+
+
+### Features
+
+* keep removed trials and prepare scheduled data updates ([#171](https://github.com/RealPaiLab/ClinicalTrialChatbot/issues/171)) ([def5a7d](https://github.com/RealPaiLab/ClinicalTrialChatbot/commit/def5a7d81bfab8866315d41010cadaa72a22a07f))
+
+
+### Bug Fixes
+
+* patch vulnerable dependencies and add Dependabot ([#172](https://github.com/RealPaiLab/ClinicalTrialChatbot/issues/172)) ([d82fca1](https://github.com/RealPaiLab/ClinicalTrialChatbot/commit/d82fca17e6dd6a90dbe84ccf1486e626433a9caa))
+
 ## [0.12.0](https://github.com/RealPaiLab/ClinicalTrialChatbot/compare/backend-v0.11.1...backend-v0.12.0) (2026-11-18)
 
 
