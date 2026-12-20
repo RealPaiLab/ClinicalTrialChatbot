@@ -13,6 +13,7 @@ from scripts.pipeline.canonical.fields import (
     Names,
     NamesEn,
     Strings,
+    Verbatim,
 )
 from scripts.pipeline.canonical.identity import derived_id
 from scripts.pipeline.canonical.site import CanonicalSite
@@ -41,8 +42,8 @@ class CanonicalTrial(CanonicalBase):
 
     # Age eligibility verbatim; there is no parser, the string is shown and embedded.
     age_range_text: Blankable = None
-    # The token this source's public trial URL is built from.
-    source_key: Blankable = None
+    # This source's public trial URL token, untrimmed: CTC only matches it exactly.
+    source_key: Verbatim = None
 
     source_updated_at: datetime | None = Field(default=None, alias="updatedAt")
 

@@ -34,6 +34,15 @@ embedding_model: text-embedding-3-large
 
 restrict_to_province: ""
 
+# Weekly, one timer per pipeline. Hours apart: they share one database lock.
+ingestion_pipelines:
+  ctc:
+    enabled: true
+    on_calendar: "Sat *-*-* 08:00:00 America/Toronto"
+  ulc:
+    enabled: true
+    on_calendar: "Sat *-*-* 12:00:00 America/Toronto"
+
 docker_add_deploy_user: true
 
 app_secrets:

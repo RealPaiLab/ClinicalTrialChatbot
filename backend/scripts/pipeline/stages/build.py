@@ -24,7 +24,11 @@ from scripts.pipeline.db.shadow import (
     recreate,
     shadow_connection,
 )
-from scripts.pipeline.stages.carry import CarryResult, carry_other_sources
+from scripts.pipeline.stages.carry import (
+    CarryResult,
+    carry_other_sources,
+    carry_removed,
+)
 from scripts.pipeline.stages.diff import DiffPlan
 
 DEFAULT_BATCH_SIZE = 500
@@ -39,6 +43,7 @@ class BuildResult:
     embeddings_carried: int
     coordinates_carried: int
     carried: CarryResult
+    removed: CarryResult
 
     @property
     def to_embed(self) -> int:
@@ -137,6 +142,7 @@ async def build(
         carried = await carry_other_sources(
             connection, schema=schema, live=source, data_source=data_source
         )
+        removed = await carry_removed(connection, schema=schema, live=source)
 
         embeddings = await _carry_embeddings(connection, schema, source, plan.unchanged)
         coordinates = await _carry_coordinates(connection, schema, source, plan.geocode)
@@ -149,4 +155,5 @@ async def build(
         embeddings_carried=embeddings,
         coordinates_carried=coordinates,
         carried=carried,
+        removed=removed,
     )

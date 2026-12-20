@@ -6,11 +6,12 @@ from sqlalchemy import ColumnElement, and_, exists, select
 from sqlalchemy.orm import InstrumentedAttribute
 
 from models import TrialSite
+from repository.listing import site_is_listed
 
 
 def lists_source(data_source: str) -> ColumnElement[bool]:
     """Array containment, so the GIN index on data_sources does the work."""
-    return TrialSite.data_sources.contains([data_source])
+    return and_(TrialSite.data_sources.contains([data_source]), site_is_listed())
 
 
 def listed_by(

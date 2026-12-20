@@ -103,6 +103,7 @@ const frCa = {
   status: {
     recruiting: 'Recrutement en cours',
     openingSoon: 'Ouverture prochaine',
+    removed: 'Plus répertorié',
   },
   summary: {
     emptyTitle: 'Aucun essai sélectionné',

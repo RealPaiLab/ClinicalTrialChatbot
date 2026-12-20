@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { LanguageCode } from '@/constants/language';
 import type { SheetSnap } from '@/constants/layout';
+import { isRemoved } from '@/lib/trial';
 import type { ChatMessage, ResultTurn, Trial } from '@/types/trial';
 
 export type Theme = 'light' | 'dark';
@@ -146,9 +147,10 @@ export const useAppStore = create<AppState>()(
                 }),
             selectedTrialRef: trial.trialRef,
             selectedSiteKey: null,
-            contextTrialRefs: state.contextTrialRefs.includes(trial.trialRef)
-              ? state.contextTrialRefs
-              : [...state.contextTrialRefs, trial.trialRef],
+            contextTrialRefs:
+              isRemoved(trial) || state.contextTrialRefs.includes(trial.trialRef)
+                ? state.contextTrialRefs
+                : [...state.contextTrialRefs, trial.trialRef],
           };
         }),
       toggleBookmark: (trialRef) =>

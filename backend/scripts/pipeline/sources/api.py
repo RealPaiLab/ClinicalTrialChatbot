@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
+from urllib.parse import quote
 
 import httpx
 from pydantic import JsonValue
 
 from core.http_retry import build_retrying_client
+from core.logger import get_logger
 from scripts.pipeline.canonical import CanonicalTrial, clean
 from scripts.pipeline.sources.base import PageCallback, SourceRecords
+
+logger = get_logger(__name__)
 
 MAX_RETRIES = 3
 MAX_WAIT_SECONDS = 30.0
@@ -55,6 +60,33 @@ class CtcApiSource:
 
         raw = self._dedupe(results)
         return SourceRecords(trials=[self._canonical(entry) for entry in raw], raw=raw)
+
+    async def details(self, keys: Sequence[str]) -> dict[str, CanonicalTrial]:
+        """Each trial's own page, one at a time to stay within the API's rate limit."""
+        served: dict[str, CanonicalTrial] = {}
+        async with self._client() as client:
+            for key in keys:
+                trial = await self._detail(client, key)
+                if trial is not None:
+                    served[key] = trial
+        return served
+
+    async def _detail(
+        self, client: httpx.AsyncClient, key: str
+    ) -> CanonicalTrial | None:
+        """None on failure, so one bad page costs one trial its contacts."""
+        try:
+            response = await client.get(
+                f"{self._base_url}/by-slug/{quote(key, safe='')}",
+                params={"searchScope": self._search_scope},
+            )
+            if response.headers.get("x-ratelimit-remaining") == "0":
+                await asyncio.sleep(float(response.headers["x-ratelimit-reset"]))
+            return self._canonical(response.json())
+        # The error itself may quote a coordinator's details, so it is not logged.
+        except httpx.HTTPError, ValueError:
+            logger.warning("could not read the page of trial %s", key)
+            return None
 
     @staticmethod
     def _canonical(entry: dict[str, JsonValue]) -> CanonicalTrial:

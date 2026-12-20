@@ -4,7 +4,7 @@ import { Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import ContactDialog from '@/components/contact/ContactDialog/ContactDialog';
-import { publicTrialId } from '@/lib/trial';
+import { isRemoved, publicTrialId } from '@/lib/trial';
 import { trialQuery } from '@/services/trials';
 
 interface TrialContactLinkProps {
@@ -15,6 +15,8 @@ function TrialContactLink({ trialRef }: TrialContactLinkProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { data: trial } = useQuery(trialQuery(trialRef));
+
+  if (trial && isRemoved(trial)) return null;
 
   return (
     <>

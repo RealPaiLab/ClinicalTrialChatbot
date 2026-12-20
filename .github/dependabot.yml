@@ -1,0 +1,29 @@
+version: 2
+
+# Security updates ignore target-branch: GitHub always opens those against the default branch.
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    target-branch: staging
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-type: all
+    groups:
+      backend:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "fix(backend)"
+    labels: [backend]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: staging
+    schedule:
+      interval: weekly
+    groups:
+      frontend:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "fix(frontend)"
+    labels: [frontend]

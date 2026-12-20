@@ -99,6 +99,7 @@ const en = {
   status: {
     recruiting: 'Recruiting',
     openingSoon: 'Opening soon',
+    removed: 'No longer listed',
   },
   summary: {
     emptyTitle: 'No trial selected',

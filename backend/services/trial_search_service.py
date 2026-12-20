@@ -15,6 +15,7 @@ from schemas.contact import SiteContact, SiteContacts, TrialContacts
 from schemas.provinces import split_locations
 from schemas.source import SourceCode
 from schemas.trial import (
+    REMOVED_STATE,
     TrialCitation,
     TrialFilter,
     TrialSearchPage,
@@ -44,6 +45,9 @@ _CONTACTS_WITHHELD_FROM: frozenset[str] = frozenset({SourceCode.CTC})
 
 def _site_contacts(site: TrialSite) -> list[SiteContact]:
     if _CONTACTS_WITHHELD_FROM.intersection(site.data_sources or []):
+        return []
+    # Kept in the database, but a closed trial's team should not be written to.
+    if site.state == REMOVED_STATE:
         return []
     return [SiteContact.model_validate(c) for c in site.coordinators]
 

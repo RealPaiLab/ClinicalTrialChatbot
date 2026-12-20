@@ -104,7 +104,9 @@ journalctl -u ctc-app-ingestion-ulc.service -n 200     # ...and the pediatric on
 sudo systemctl start ctc-app-ingestion-ulc.service     # force a run now
 ```
 
-Pipelines are declared in `ingestion_pipelines` in the environment's group_vars, keyed by the
-name in `backend/scripts/pipelines.yaml`. Set one to `enabled: false` and re-run `app.yml`; the
-role stops its timer and removes its units. Keep the calendars hours apart: the two share a
-database and a Postgres advisory lock, so a run that overlaps another exits without publishing.
+Both environments run weekly on Saturday, Toronto time: `ctc` at 08:00 and `ulc` at 12:00.
+Pipelines are declared in `ingestion_pipelines` in `group_vars/common.yml`, keyed by the name in
+`backend/scripts/pipelines.yaml`; an environment's own group_vars can override the whole mapping.
+Set one to `enabled: false` and re-run `app.yml`; the role stops its timer and removes its units.
+Keep the calendars hours apart: the two share a database and a Postgres advisory lock, so a run
+that overlaps another exits without publishing.

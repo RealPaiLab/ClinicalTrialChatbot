@@ -103,6 +103,7 @@ const es = {
   status: {
     recruiting: 'Reclutando',
     openingSoon: 'Próxima apertura',
+    removed: 'Ya no aparece en el registro',
   },
   summary: {
     emptyTitle: 'Ningún ensayo seleccionado',

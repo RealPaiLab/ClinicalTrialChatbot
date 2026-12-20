@@ -64,22 +64,34 @@ async def _write(
     return len(vectors)
 
 
-async def _embed_ollama(
-    schema: str, documents: dict[uuid.UUID, str], batch_size: int
+async def _embed_direct(
+    schema: str,
+    provider: EmbeddingProvider,
+    documents: dict[uuid.UUID, str],
+    batch_size: int,
 ) -> int:
-    embedder = get_embedder(EmbeddingProvider.OLLAMA)
+    embedder = get_embedder(provider)
     trial_ids = list(documents)
     embedded = 0
     for start in range(0, len(trial_ids), batch_size):
         chunk = trial_ids[start : start + batch_size]
         vectors = await embedder.embed_documents([documents[key] for key in chunk])
         embedded += await _write(
-            schema, EmbeddingProvider.OLLAMA, dict(zip(chunk, vectors, strict=True))
+            schema, provider, dict(zip(chunk, vectors, strict=True))
         )
     return embedded
 
 
-async def _embed_openai(
+def _uses_batch(
+    provider: EmbeddingProvider, pending: int, batch_above: int, batch_id: str | None
+) -> bool:
+    """Batch can take a day, so it is kept for rebuilds and resumes."""
+    return provider is EmbeddingProvider.OPENAI and (
+        batch_id is not None or pending > batch_above
+    )
+
+
+async def _embed_openai_batch(
     schema: str, documents: dict[uuid.UUID, str], batch_id: str | None
 ) -> tuple[int, str]:
     """One JSONL batch for the whole corpus; `batch_id` resumes a submitted one."""
@@ -103,6 +115,7 @@ async def embed(
     batch_size: int | None = None,
     force: bool = False,
     limit: int | None = None,
+    batch_above: int,
     batch_id: str | None = None,
 ) -> EmbedResult:
     settings = get_settings()
@@ -112,8 +125,8 @@ async def embed(
     if not documents and batch_id is None:
         return EmbedResult(provider=active, pending=0, embedded=0)
 
-    if active is EmbeddingProvider.OPENAI:
-        embedded, used_batch = await _embed_openai(schema, documents, batch_id)
+    if _uses_batch(active, len(documents), batch_above, batch_id):
+        embedded, used_batch = await _embed_openai_batch(schema, documents, batch_id)
         return EmbedResult(
             provider=active,
             pending=len(documents),
@@ -121,7 +134,7 @@ async def embed(
             batch_id=used_batch,
         )
 
-    embedded = await _embed_ollama(
-        schema, documents, batch_size or settings.embedding_batch_size
+    embedded = await _embed_direct(
+        schema, active, documents, batch_size or settings.embedding_batch_size
     )
     return EmbedResult(provider=active, pending=len(documents), embedded=embedded)

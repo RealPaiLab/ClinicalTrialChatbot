@@ -7,12 +7,22 @@ from contextlib import asynccontextmanager
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, select, text
+from sqlalchemy import (
+    ColumnElement,
+    MetaData,
+    Table,
+    exists,
+    func,
+    select,
+    text,
+)
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from core.database import AsyncSessionFactory, engine
+from models import Location, Trial, TrialSite
 from models.base import Base
-from scripts.pipeline.db.tables import PIPELINE_TABLE_NAMES, PIPELINE_TABLES
+from repository.listing import site_is_listed, trial_is_listed
+from scripts.pipeline.db.tables import PIPELINE_TABLE_NAMES
 
 LIVE_SCHEMA = "public"
 
@@ -80,12 +90,25 @@ async def recreate(schema: str) -> None:
         )
 
 
+def _listed_rows() -> dict[type[Base], ColumnElement[bool]]:
+    """Removed trials must not pad the totals, or a scrape that broke would pass."""
+    return {
+        Trial: trial_is_listed(),
+        TrialSite: site_is_listed(),
+        Location: exists().where(
+            TrialSite.location_id == Location.id, site_is_listed()
+        ),
+    }
+
+
 async def counts(schema: str) -> dict[str, int]:
-    """Row counts per table, for the validation gate and the run summary."""
+    """Still-listed rows per table, for the validation gate."""
     async with shadow_connection(schema) as connection:
         return {
             entity.__tablename__: (
-                await connection.execute(select(func.count()).select_from(entity))
+                await connection.execute(
+                    select(func.count()).select_from(entity).where(listed)
+                )
             ).scalar_one()
-            for entity in PIPELINE_TABLES
+            for entity, listed in _listed_rows().items()
         }

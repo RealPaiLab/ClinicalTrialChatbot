@@ -10,6 +10,7 @@ from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 from core.embeddings import EmbeddingProvider
 from core.embeddings.columns import EMBEDDING_COLUMNS, resolve_provider
 from models import Location, Trial
+from scripts.pipeline.db.provenance import listed_by
 from scripts.pipeline.db.shadow import LIVE_SCHEMA, counts, shadow_connection
 
 DEFAULT_MAX_DROP_PCT = 5.0
@@ -59,8 +60,17 @@ async def _column_coverage(
         return filled, total
 
 
+async def _trials_listed_by(schema: str, data_source: str) -> int:
+    statement = (
+        select(func.count()).select_from(Trial).where(listed_by(Trial.id, data_source))
+    )
+    async with shadow_connection(schema) as connection:
+        return (await connection.execute(statement)).scalar_one()
+
+
 async def validate(
     *,
+    data_source: str,
     schema: str,
     live: str = LIVE_SCHEMA,
     max_trial_drop_pct: float = DEFAULT_MAX_DROP_PCT,
@@ -73,8 +83,12 @@ async def validate(
 ) -> ValidationReport:
     active = resolve_provider(provider)
 
+    # A small registry vanishing barely moves the whole-corpus total.
+    ours = f"{data_source} trials"
     build_counts = await counts(schema)
+    build_counts[ours] = await _trials_listed_by(schema, data_source)
     live_counts = await counts(live)
+    live_counts[ours] = await _trials_listed_by(live, data_source)
     checks: list[Check] = []
 
     if build_counts["trials"] == 0:
@@ -86,6 +100,7 @@ async def validate(
 
     for table, limit in (
         ("trials", max_trial_drop_pct),
+        (ours, max_trial_drop_pct),
         ("locations", max_location_drop_pct),
         ("trial_sites", max_site_drop_pct),
     ):

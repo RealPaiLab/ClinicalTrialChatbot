@@ -42,3 +42,6 @@ NameEn = Annotated[str | None, BeforeValidator(partial(_label, "nameEn"))]
 Name = Annotated[str | None, BeforeValidator(partial(_label, "name"))]
 Strings = Annotated[list[str], BeforeValidator(_strings)]
 Blankable = Annotated[str | None, BeforeValidator(lambda v: clean(v) or None)]
+Verbatim = Annotated[
+    str | None, BeforeValidator(lambda v: str(v) if clean(v) else None)
+]

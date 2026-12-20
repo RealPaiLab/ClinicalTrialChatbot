@@ -4,7 +4,8 @@ The YAML holds every setting; the CLI only chooses what to run.
 
     uv run python -m scripts.run ctc                  # every stage, in order
     uv run python -m scripts.run ctc --stage diff     # one stage, repeatable
-    uv run python -m scripts.run ctc --rollback       # undo the last publish
+    uv run python -m scripts.run ctc --stage contacts # optional, after a run
+    uv run python -m scripts.run ctc --rollback      # undo the last publish
     uv run python -m scripts.run --list
 """
 

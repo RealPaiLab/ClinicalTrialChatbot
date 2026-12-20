@@ -7,9 +7,11 @@ from dataclasses import dataclass
 from sqlalchemy import (
     ColumnElement,
     Table,
+    and_,
     cast,
     exists,
     func,
+    literal,
     select,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -21,6 +23,7 @@ from sqlalchemy.types import Text
 
 from models import Location, Trial, TrialSite
 from schemas.source import rank
+from schemas.trial import REMOVED_STATE
 from scripts.pipeline.db.shadow import in_schema
 
 # The key, and the two columns merged rather than replaced.
@@ -40,7 +43,11 @@ def _others(sites: Table, source: str) -> ColumnElement[list[str]]:
 
 
 def _owned_by_others(sites: Table, source: str) -> ColumnElement[bool]:
-    return func.cardinality(_others(sites, source)) > 0
+    """Listed by another source; a removed site is `carry_removed`'s to copy."""
+    return and_(
+        func.cardinality(_others(sites, source)) > 0,
+        sites.c.state.is_distinct_from(REMOVED_STATE),
+    )
 
 
 def _merged_trial(
@@ -140,4 +147,56 @@ async def carry_other_sources(
         locations=carried_locations.rowcount,
         trials=carried_trials.rowcount,
         trial_sites=carried_sites.rowcount,
+    )
+
+
+async def carry_removed(
+    connection: AsyncConnection, *, schema: str, live: str
+) -> CarryResult:
+    """Keep every live trial the finished build lacks, so a bookmark still opens."""
+    live_sites = in_schema(TrialSite, live)
+    live_trials = in_schema(Trial, live)
+    live_locations = in_schema(Location, live)
+    build_trials = in_schema(Trial, schema)
+    gone = live_sites.c.trial_id.not_in(select(build_trials.c.id))
+
+    # Sites first: they decide what is gone, and the trials insert would change that.
+    removed = await connection.execute(
+        select(live_sites.c.trial_id).where(gone).distinct()
+    )
+    trial_ids = list(removed.scalars())
+    if not trial_ids:
+        return CarryResult(locations=0, trials=0, trial_sites=0)
+    theirs = live_sites.c.trial_id.in_(trial_ids)
+
+    locations = await connection.execute(
+        pg_insert(in_schema(Location, schema))
+        .from_select(
+            list(live_locations.c.keys()),
+            select(*live_locations.c).where(
+                live_locations.c.id.in_(select(live_sites.c.location_id).where(theirs))
+            ),
+        )
+        .on_conflict_do_nothing(index_elements=["id"])
+    )
+    trials = await connection.execute(
+        pg_insert(build_trials).from_select(
+            list(live_trials.c.keys()),
+            select(*live_trials.c).where(live_trials.c.id.in_(trial_ids)),
+        )
+    )
+    closed = {"state": literal(REMOVED_STATE, Text).label("state")}
+    sites = await connection.execute(
+        pg_insert(in_schema(TrialSite, schema)).from_select(
+            list(live_sites.c.keys()),
+            select(
+                *(closed.get(name, column) for name, column in live_sites.c.items())
+            ).where(theirs),
+        )
+    )
+
+    return CarryResult(
+        locations=locations.rowcount,
+        trials=trials.rowcount,
+        trial_sites=sites.rowcount,
     )

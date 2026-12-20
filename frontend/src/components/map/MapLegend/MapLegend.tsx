@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import StatusLabel from '@/components/trial/StatusLabel/StatusLabel';
-import { TRIAL_STATUSES } from '@/constants/trialStatus';
+import { LISTED_STATUSES } from '@/constants/trialStatus';
 import { cn } from '@/lib/utils';
 
 interface MapLegendProps {
@@ -18,7 +18,7 @@ function MapLegend({ className, style }: MapLegendProps) {
       )}
     >
       <ul className="flex flex-col gap-1.5">
-        {TRIAL_STATUSES.map((status) => (
+        {LISTED_STATUSES.map((status) => (
           <li key={status}>
             <StatusLabel
               status={status}

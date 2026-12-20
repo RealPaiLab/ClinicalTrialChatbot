@@ -8,7 +8,7 @@ import TrialTitle from '@/components/summary/TrialTitle/TrialTitle';
 import { TRIAL_SOURCE_CODES, TRIAL_SOURCES } from '@/constants/trialSources';
 import { useAppLanguage } from '@/hooks/useAppLanguage';
 import { useSelectedTrial } from '@/hooks/useWorkspace';
-import { findSiteByKey, publicTrialId, trialFullTitle } from '@/lib/trial';
+import { findSiteByKey, isRemoved, publicTrialId, trialFullTitle } from '@/lib/trial';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/appStore';
 import type { Trial } from '@/types/trial';
@@ -36,6 +36,7 @@ export function TrialSummaryActions({
   const { isInContext, isBookmarked, siteKey } = useSelectedTrial();
   const addToContext = useAppStore((state) => state.addToContext);
   const toggleBookmark = useAppStore((state) => state.toggleBookmark);
+  const removed = isRemoved(trial);
   const registryLinks = TRIAL_SOURCE_CODES.flatMap((source) => {
     const key = trial.sourceKeys[source];
     return key ? [{ source, href: TRIAL_SOURCES[source].href(key) }] : [];
@@ -53,20 +54,22 @@ export function TrialSummaryActions({
 
   return (
     <>
-      <ActionTooltip label={isInContext ? t('summary.addedToChatHint') : t('summary.askAbout')}>
-        <Button
-          variant="action"
-          size="icon"
-          data-tour="add-context"
-          className={buttonClass}
-          aria-label={isInContext ? t('summary.addedToChat') : t('summary.askAbout')}
-          disabled={isInContext}
-          onClick={handleAddToContext}
-        >
-          {isInContext ? <Check className="text-recruiting" /> : <Sparkles />}
-          {caption(t('mobile.ask'))}
-        </Button>
-      </ActionTooltip>
+      {!removed && (
+        <ActionTooltip label={isInContext ? t('summary.addedToChatHint') : t('summary.askAbout')}>
+          <Button
+            variant="action"
+            size="icon"
+            data-tour="add-context"
+            className={buttonClass}
+            aria-label={isInContext ? t('summary.addedToChat') : t('summary.askAbout')}
+            disabled={isInContext}
+            onClick={handleAddToContext}
+          >
+            {isInContext ? <Check className="text-recruiting" /> : <Sparkles />}
+            {caption(t('mobile.ask'))}
+          </Button>
+        </ActionTooltip>
+      )}
       <ActionTooltip label={isBookmarked ? t('bookmarks.added') : t('bookmarks.add')}>
         <Button
           variant="action"
@@ -80,18 +83,20 @@ export function TrialSummaryActions({
           {caption(isBookmarked ? t('bookmarks.added') : t('mobile.save'))}
         </Button>
       </ActionTooltip>
-      <ActionTooltip label={t('contact.cta')}>
-        <Button
-          variant="action"
-          size="icon"
-          className={buttonClass}
-          aria-label={t('contact.cta')}
-          onClick={() => setContactOpen(true)}
-        >
-          <Mail />
-          {caption(t('mobile.contact'))}
-        </Button>
-      </ActionTooltip>
+      {!removed && (
+        <ActionTooltip label={t('contact.cta')}>
+          <Button
+            variant="action"
+            size="icon"
+            className={buttonClass}
+            aria-label={t('contact.cta')}
+            onClick={() => setContactOpen(true)}
+          >
+            <Mail />
+            {caption(t('mobile.contact'))}
+          </Button>
+        </ActionTooltip>
+      )}
       {registryLinks.map(({ source, href }, index) => {
         const label = t('summary.viewOn', { registry: TRIAL_SOURCES[source].registry });
         return (

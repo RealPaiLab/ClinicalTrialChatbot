@@ -10,7 +10,8 @@ export const TRIAL_SOURCES = {
     label: 'U-Link',
     registry: 'U-Link',
     badgeClass: 'border-active/70 bg-active/20 text-foreground',
-    href: (key: string) => `https://u-link.care/trials?nid=${encodeURIComponent(key)}`,
+    href: (key: string) =>
+      `https://u-link.care/canadian-clinical-trial-registry?nid=${encodeURIComponent(key)}`,
   },
 } as const;
 

@@ -96,6 +96,7 @@ const yue = {
   status: {
     recruiting: '招募緊',
     openingSoon: '就快開放',
+    removed: '已經冇再列出',
   },
   summary: {
     emptyTitle: '未揀試驗',

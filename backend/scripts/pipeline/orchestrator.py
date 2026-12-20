@@ -20,8 +20,9 @@ from scripts.pipeline.db.lock import exclusive_run
 from scripts.pipeline.db.shadow import build_schema
 from scripts.pipeline.db.swap import rollback
 from scripts.pipeline.paths import latest_canonical_path
-from scripts.pipeline.sources import TrialSource, build_source
+from scripts.pipeline.sources import DetailSource, TrialSource, build_source
 from scripts.pipeline.stages.build import build
+from scripts.pipeline.stages.contacts import refresh_contacts
 from scripts.pipeline.stages.diff import DiffPlan, build_plan, load_live, site_changes
 from scripts.pipeline.stages.embed import embed
 from scripts.pipeline.stages.geocode import geocode
@@ -133,6 +134,7 @@ async def _build(context: RunContext) -> StageOutcome:
             ("coordinates carried", str(result.coordinates_carried)),
             ("other sources carried", str(result.carried.trials)),
             ("their sites carried", str(result.carried.trial_sites)),
+            ("removed trials kept", str(result.removed.trials)),
         ],
     )
 
@@ -164,6 +166,7 @@ async def _embed(context: RunContext) -> StageOutcome:
         batch_size=settings.batch_size,
         force=settings.force,
         limit=settings.limit,
+        batch_above=settings.batch_above,
         batch_id=settings.batch_id,
     )
     rows: Rows = [
@@ -179,6 +182,7 @@ async def _embed(context: RunContext) -> StageOutcome:
 async def _validate(context: RunContext) -> StageOutcome:
     settings = context.config.validate_
     report = await validate(
+        data_source=context.name,
         schema=context.build_schema,
         live=context.config.build.source_schema,
         max_trial_drop_pct=settings.max_trial_drop_pct,
@@ -225,6 +229,24 @@ async def _publish(context: RunContext) -> StageOutcome:
     )
 
 
+async def _contacts(context: RunContext) -> StageOutcome:
+    source = context.source()
+    if not isinstance(source, DetailSource):
+        raise RuntimeError("this source has no separate contacts to fetch")
+    result = await refresh_contacts(
+        source, data_source=context.name, schema=context.config.build.source_schema
+    )
+    return StageOutcome(
+        "contacts",
+        [
+            ("trial pages read", str(result.trials)),
+            ("trial pages failed", str(result.failed)),
+            ("sites read", str(result.sites)),
+            ("contacts found", str(result.contacts)),
+        ],
+    )
+
+
 STAGES: dict[str, Callable[[RunContext], Awaitable[StageOutcome]]] = {
     "ingest": _ingest,
     "diff": _diff,
@@ -233,6 +255,7 @@ STAGES: dict[str, Callable[[RunContext], Awaitable[StageOutcome]]] = {
     "embed": _embed,
     "validate": _validate,
     "publish": _publish,
+    "contacts": _contacts,
 }
 
 
@@ -245,14 +268,14 @@ def _render(outcome: StageOutcome) -> None:
 
 
 def resolve(config: PipelineConfig, requested: list[str] | None) -> list[str]:
-    """Which stages to run, always in the pipeline's declared order."""
+    """The config's stages unless some are named, always in pipeline order."""
     chosen = requested or config.stages
     unknown = [name for name in chosen if name not in STAGES]
     if unknown:
         raise ValueError(
             f"unknown stage(s) {', '.join(unknown)}; known: {', '.join(STAGES)}"
         )
-    return [name for name in config.stages if name in set(chosen)]
+    return [name for name in STAGES if name in set(chosen)]
 
 
 async def run(
