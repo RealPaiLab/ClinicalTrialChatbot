@@ -30,6 +30,6 @@ repos:
       - id: frontend-lint-staged
         name: Frontend lint-staged
         language: system
-        entry: bash -c 'cd frontend && pnpm exec lint-staged'
+        entry: bash -c 'git diff --cached --quiet -- frontend || (cd frontend && pnpm exec lint-staged)'
         pass_filenames: false
-        files: ^frontend/
+        always_run: true # the top-level exclude hides frontend files from every hook
